@@ -419,7 +419,8 @@ async function saveSettings() {
       model: document.getElementById('s-model').value
     });
     document.getElementById('settings-error').innerHTML =
-      `<div class="alert alert-success">保存成功</div>`;
+      `<div class="alert alert-success">✅ 保存成功，正在进入分析页...</div>`;
+    setTimeout(() => showAnalysis(), 1200);
   } catch(e) {
     document.getElementById('settings-error').innerHTML =
       `<div class="alert alert-error">${e.message}</div>`;
