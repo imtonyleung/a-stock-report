@@ -183,17 +183,47 @@ export async function fetchFundFlow(code) {
 // 4b. 东方财富 — 历史资金流（近 120 交易日）
 export async function fetchFundFlowHistory(code) {
   const isSh = code.startsWith('6');
-  const json = await fetchEMPush2His(host =>
-    `${host}/api/qt/stock/fflow/daykline/get?secid=${isSh ? 1 : 0}.${code}&fields1=f1,f2,f3,f7&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64,f65&lmt=120`
-  );
-  const kl = (json && json.data && json.data.klines) || [];
-  return kl.map(line => {
-    const p = line.split(',');
-    return {
-      date: p[0] || '', main_net: num(p[1]), small_net: num(p[2]),
-      mid_net: num(p[3]), large_net: num(p[4]), super_net: num(p[5])
-    };
-  });
+  // 主源：东财 push2his（120 日）——CF 偶发 0 条，失败时走新浪备用
+  const main = async () => {
+    const json = await fetchEMPush2His(host =>
+      `${host}/api/qt/stock/fflow/daykline/get?secid=${isSh ? 1 : 0}.${code}&fields1=f1,f2,f3,f7&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61,f62,f63,f64,f65&lmt=120`
+    );
+    const kl = (json && json.data && json.data.klines) || [];
+    if (!kl.length) return [];
+    return kl.map(line => {
+      const p = line.split(',');
+      return {
+        date: p[0] || '', main_net: num(p[1]), small_net: num(p[2]),
+        mid_net: num(p[3]), large_net: num(p[4]), super_net: num(p[5])
+      };
+    });
+  };
+  // 备用源：新浪资金流历史（同口径：净流入额→main_net，超大单→super_net）
+  const fallback = async () => {
+    try {
+      const prefix = isSh ? 'sh' : 'sz';
+      const r = await fetch(
+        `https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_qsfx_zjlrqs?page=1&num=120&sort=opendate&asc=0&daima=${prefix}${code}`,
+        { headers: { 'User-Agent': UA, 'Referer': 'https://finance.sina.com.cn/' } }
+      );
+      if (!r.ok) return [];
+      const text = await r.text();
+      const arr = JSON.parse(text);
+      if (!Array.isArray(arr)) return [];
+      // 新浪按日期降序返回，反转为升序与主源一致
+      return arr.map(x => ({
+        date: x.opendate || '', main_net: num(x.netamount), super_net: num(x.r0_net),
+        small_net: null, mid_net: null, large_net: null
+      })).reverse();
+    } catch (e) {
+      return [];
+    }
+  };
+
+  const fromMain = await main();
+  if (fromMain.length >= 20) return fromMain;
+  const fromFallback = await fallback();
+  return fromFallback.length >= 20 ? fromFallback : fromMain;
 }
 
 // ============================================================
