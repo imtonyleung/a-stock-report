@@ -122,7 +122,10 @@ function showAnalysis() {
         <h2>单股分析</h2>
         <div class="row">
           <div><label>股票代码</label><input type="text" id="stock-code" placeholder="例如 300137" maxlength="6"></div>
-          <div><label>&nbsp;</label><button class="btn btn-primary" id="btn-analyze" onclick="startAnalysis()">开始分析</button></div>
+          <div><label>&nbsp;</label>
+            <button class="btn btn-primary" id="btn-analyze" onclick="startAnalysis()">开始分析</button>
+            <button class="btn btn-secondary" id="btn-export" onclick="exportPDF()" disabled style="margin-left:8px">📄 导出 PDF</button>
+          </div>
         </div>
       </div>
       <div id="progress-area" class="no-print" style="display:none">
@@ -141,6 +144,7 @@ async function startAnalysis() {
   if (!/^\d{6}$/.test(code)) { alert('请输入6位股票代码'); return; }
 
   document.getElementById('btn-analyze').disabled = true;
+  document.getElementById('btn-export').disabled = true;
   document.getElementById('progress-area').style.display = 'block';
   document.getElementById('progress-text').textContent = '准备中...';
   document.getElementById('progress-fill').style.width = '0%';
@@ -317,14 +321,15 @@ function renderReport(data, results) {
 
     <div class="data-source">数据来源: 东方财富 · 腾讯财经 · 巨潮资讯网</div>
     <div class="disclaimer">免责声明: 本报告仅供研究参考，不构成投资建议。</div>
-    <div style="text-align:center;margin:16px 0 32px">
-      <button class="btn btn-primary no-print" onclick="exportPDF()">📄 导出 PDF</button>
-    </div>
     <div class="print-footer">单股分析报告 · ${stockName} (${data.code}) · 生成于 ${new Date().toLocaleString('zh-CN')} · 数据来源: 东方财富 / 腾讯财经 / 巨潮资讯网</div>
   `;
 
   // 解析综合结论中的结构化字段
   parseSummary(summary);
+
+  // 报告生成完成：启用顶部"导出 PDF"按钮（之前 disabled 等报告生成）
+  const exportBtn = document.getElementById('btn-export');
+  if (exportBtn) exportBtn.disabled = false;
 }
 
 function parseSummary(text) {
