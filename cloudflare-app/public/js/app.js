@@ -108,14 +108,14 @@ function showAnalysis() {
   if (document.getElementById('page-analysis')) return;
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-analysis">
-      <div class="card">
+      <div class="card no-print">
         <h2>单股分析</h2>
         <div class="row">
           <div><label>股票代码</label><input type="text" id="stock-code" placeholder="例如 300137" maxlength="6"></div>
           <div><label>&nbsp;</label><button class="btn btn-primary" id="btn-analyze" onclick="startAnalysis()">开始分析</button></div>
         </div>
       </div>
-      <div id="progress-area" style="display:none">
+      <div id="progress-area" class="no-print" style="display:none">
         <div class="card">
           <div class="progress-text" id="progress-text">准备中...</div>
           <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
@@ -200,6 +200,10 @@ function renderReport(data, results) {
   const q = data.quote || {};
   const info = data.info || {};
 
+  // 分析完成：清掉进度条（页面不再需要）
+  const prog = document.getElementById('progress-area');
+  if (prog) prog.style.display = 'none';
+
   // 解析综合结论
   const summary = results.summary || '';
 
@@ -210,7 +214,10 @@ function renderReport(data, results) {
   window._lastStockCode = data.code;
 
   el.innerHTML = `
-    <!-- 综合结论 -->
+    <!-- 免责声明横幅（仅打印/PDF 显示，第一页顶部） -->
+    <div class="disclaimer-banner">免责声明：本报告仅供研究参考，不构成任何投资建议。数据来源：东方财富 / 腾讯财经 / 巨潮资讯网。</div>
+
+    <!-- 综合结论（摘要快看，页面顶部保留） -->
     <div class="summary-card">
       <div style="display:flex;justify-content:space-between;align-items:flex-start">
         <div>
@@ -255,15 +262,28 @@ function renderReport(data, results) {
       </div>
     </div>
 
-    <!-- Tabs -->
+    <!-- Tabs：Tab1 综合研判（结构化详看），其余同前 -->
     <div class="tabs" id="report-tabs">
-      <div class="tab active" onclick="switchTab('r-fundamentals')">基本面</div>
+      <div class="tab active" onclick="switchTab('r-summary')">综合研判</div>
+      <div class="tab" onclick="switchTab('r-fundamentals')">基本面</div>
       <div class="tab" onclick="switchTab('r-market')">市场面</div>
       <div class="tab" onclick="switchTab('r-news')">媒体面</div>
       <div class="tab" onclick="switchTab('r-debate')">研究决策</div>
       <div class="tab" onclick="switchTab('r-risk')">风控</div>
     </div>
-    <div id="r-fundamentals" class="tab-content active"><div class="card"><div class="md">${md(results.fundamentals)}</div></div></div>
+    <div id="r-summary" class="tab-content active">
+      <div class="card">
+        <h3>综合研判</h3>
+        <div class="row">
+          <div class="metric-card"><div class="metric-label">建议</div><div class="metric-value" id="t-verdict" style="font-size:24px">--</div></div>
+          <div class="metric-card"><div class="metric-label">置信度</div><div class="metric-value" id="t-conf">--</div></div>
+          <div class="metric-card"><div class="metric-label">仓位/止损</div><div class="metric-value" id="t-position" style="font-size:15px">--</div></div>
+        </div>
+        <div id="t-logic" class="md"></div>
+        <div id="t-risks" class="md"></div>
+      </div>
+    </div>
+    <div id="r-fundamentals" class="tab-content"><div class="card"><div class="md">${md(results.fundamentals)}</div></div></div>
     <div id="r-market" class="tab-content"><div class="card"><div class="md">${md(results.market)}</div></div></div>
     <div id="r-news" class="tab-content"><div class="card"><div class="md">${md(results.news)}</div></div></div>
     <div id="r-debate" class="tab-content">
@@ -347,6 +367,26 @@ function parseSummary(text) {
        <ul class="bullet-list">${risks.map(r=>`<li>${r}</li>`).join('')}</ul>`;
   if (document.getElementById('summary-position'))
     document.getElementById('summary-position').textContent = pos.trim();
+
+  // Tab1 综合研判（结构化详看）填充
+  const logicHtml = `<h3 style="font-size:14px;margin:14px 0 6px;opacity:0.85">核心逻辑</h3>
+    <ul class="bullet-list">${logic.map(l=>`<li>${l}</li>`).join('') || '<li>--</li>'}</ul>`;
+  const risksHtml = `<h3 style="font-size:14px;margin:14px 0 6px;opacity:0.85">核心风险</h3>
+    <ul class="bullet-list">${risks.map(r=>`<li>${r}</li>`).join('') || '<li>--</li>'}</ul>`;
+  if (document.getElementById('t-verdict')) {
+    const VALID2 = ['买入', '持有', '卖出'];
+    let disp = verdict;
+    if (!VALID2.includes(disp)) disp = VALID2.find(w => text.includes(w)) || '中性';
+    const tv = document.getElementById('t-verdict');
+    tv.textContent = disp;
+    tv.style.color = disp === '买入' ? '#dc2626' : disp === '卖出' ? '#16a34a' : '#64748b';
+  }
+  if (document.getElementById('t-conf'))
+    document.getElementById('t-conf').textContent = `${conf || '--'}%`;
+  if (document.getElementById('t-position'))
+    document.getElementById('t-position').textContent = pos.trim() || '--';
+  if (document.getElementById('t-logic')) document.getElementById('t-logic').innerHTML = logicHtml;
+  if (document.getElementById('t-risks')) document.getElementById('t-risks').innerHTML = risksHtml;
 }
 
 // === 设置页 ===

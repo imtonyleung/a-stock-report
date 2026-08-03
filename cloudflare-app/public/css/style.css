@@ -120,7 +120,7 @@ th { background: #f8fafc; font-weight: 600; color: #64748b; }
   .summary-verdict { color: #1a56db !important; }
   .tab-content { display: block !important; page-break-before: auto; }
   .tab-content > .card { page-break-inside: avoid; }
-  #r-fundamentals, #r-market, #r-news, #r-debate, #r-risk { display: block !important; }
+  #r-summary, #r-fundamentals, #r-market, #r-news, #r-debate, #r-risk { display: block !important; }
   #r-debate, #r-risk { page-break-before: always; }
   .compare-side { break-inside: avoid; page-break-inside: avoid; }
   .md { color: #000; }
@@ -134,3 +134,22 @@ th { background: #f8fafc; font-weight: 600; color: #64748b; }
   @page { margin: 14mm 12mm 16mm 12mm; }
 }
 .print-footer { display: none; }
+
+/* 免责声明横幅：默认隐藏，仅打印/PDF 时在第一页顶部显示（低饱和、打印友好） */
+.disclaimer-banner {
+  display: none;
+  background: #fdf6e3;             /* 浅米黄 */
+  border-left: 4px solid #b0a060;  /* 暗驼色竖条 */
+  color: #4a4a4a;                  /* 深灰文字 */
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+@media print {
+  .disclaimer-banner {
+    display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
