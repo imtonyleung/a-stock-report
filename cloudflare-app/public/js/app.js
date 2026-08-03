@@ -45,6 +45,17 @@ async function handleLogin() {
   try {
     await API.login(email, pwd);
     renderNav();
+    // 登录后检查 LLM 设置：未配置则引导先设置（正确的首次使用流程）
+    try {
+      const settings = await API.getSettings();
+      const hasLLM = (settings || []).some(s => s.base_url && s.api_key && s.model);
+      if (!hasLLM) {
+        showSettings();
+        document.getElementById('settings-error').innerHTML =
+          `<div class="alert alert-info">首次使用，请先配置你的 LLM 连接，配置好才能生成报告</div>`;
+        return;
+      }
+    } catch (e) { /* settings 拉取失败不阻塞，进分析页 */ }
     showAnalysis();
   } catch (e) {
     document.getElementById('login-error').innerHTML =
@@ -350,7 +361,10 @@ async function showSettings() {
           <label>API 地址</label><input type="text" id="s-url" value="https://api.deepseek.com/v1" placeholder="https://api.deepseek.com/v1">
           <label>API Key</label><input type="password" id="s-key" placeholder="sk-xxxxx">
           <label>模型名</label><input type="text" id="s-model" value="deepseek-chat" placeholder="deepseek-chat 或 gpt-4o-mini 等">
-          <button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button>
+          <div class="row">
+            <div><button class="btn btn-secondary" onclick="testLLM()" style="width:100%">测试连接</button></div>
+            <div><button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button></div>
+          </div>
         </div>
       </div>
     </div>
@@ -366,6 +380,34 @@ async function showSettings() {
       document.getElementById('s-model').value = active.model || '';
     }
   } catch(e) {}
+}
+
+// 测试 LLM 连接：浏览器直连用户填的 API，发一个 ping，验证 200
+async function testLLM() {
+  const errEl = document.getElementById('settings-error');
+  const base = document.getElementById('s-url').value.trim().replace(/\/+$/, '');
+  const key = document.getElementById('s-key').value.trim();
+  const model = document.getElementById('s-model').value.trim();
+  if (!base || !key || !model) {
+    errEl.innerHTML = `<div class="alert alert-error">请先填写 API 地址、Key 和模型名</div>`;
+    return;
+  }
+  errEl.innerHTML = `<div class="alert alert-info">⏳ 测试连接中...</div>`;
+  try {
+    const r = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 5 })
+    });
+    if (r.ok) {
+      errEl.innerHTML = `<div class="alert alert-success">✅ 连接成功（HTTP ${r.status}）</div>`;
+    } else {
+      const t = await r.text();
+      errEl.innerHTML = `<div class="alert alert-error">❌ 连接失败（HTTP ${r.status}）: ${t.slice(0, 150)}</div>`;
+    }
+  } catch (e) {
+    errEl.innerHTML = `<div class="alert alert-error">❌ 连接失败: ${e.message}</div>`;
+  }
 }
 
 async function saveSettings() {
@@ -403,7 +445,17 @@ function init() {
   };
   renderNav();
   if (API.isLoggedIn()) {
-    showAnalysis();
+    // 已登录：检查 LLM 设置，未配置则引导去设置（保持"先设置后使用"）
+    API.getSettings().then(settings => {
+      const hasLLM = (settings || []).some(s => s.base_url && s.api_key && s.model);
+      if (hasLLM) {
+        showAnalysis();
+      } else {
+        showSettings();
+        document.getElementById('settings-error').innerHTML =
+          `<div class="alert alert-info">请先配置你的 LLM 连接，配置好才能生成报告</div>`;
+      }
+    }).catch(() => showAnalysis());
   } else {
     renderLogin();
     showPage('login');
