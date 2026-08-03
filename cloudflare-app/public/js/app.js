@@ -1,3 +1,13 @@
+// Lucide 风格内联图标（MIT，16px stroke 线框，商务简洁）
+const TAB_ICONS = {
+  summary: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15l3-3"/><path d="M5.5 15a7 7 0 0 1 13 0"/><path d="M4 19h16"/></svg>',
+  fundamental: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l2 6a5 5 0 0 0 10 0l2-6"/></svg>',
+  market: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 7-9"/><path d="M3 21h18"/></svg>',
+  news: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10"/><path d="M7 13h6"/><path d="M7 17h10"/></svg>',
+  decision: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><path d="M16 5a3 3 0 0 1 0 6"/><path d="M18 15c2 0 4 1 4 4"/></svg>',
+  risk: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></svg>'
+};
+
 function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.style.display = 'none');
   const page = document.getElementById('page-' + name);
@@ -158,10 +168,10 @@ async function startAnalysis() {
       api_key: active.api_key,
       model: active.model
     }, (step, name) => {
-      // 映射到 10%~100%：step0→10%、step10→92%、step11→100%，避免从抓数据的 5% 回退
-      const pct = 10 + Math.round((step / 11) * 90);
+      // 映射到 10%~100%：step0→10%、step11→92%、step12→100%，避免从抓数据的 5% 回退
+      const pct = 10 + Math.round((step / 12) * 90);
       document.getElementById('progress-fill').style.width = pct + '%';
-      document.getElementById('progress-text').textContent = `${name} (${step}/11)`;
+      document.getElementById('progress-text').textContent = `${name} (${step}/12)`;
     });
 
     const results = await engine.run();
@@ -262,42 +272,47 @@ function renderReport(data, results) {
       </div>
     </div>
 
-    <!-- Tabs：Tab1 综合研判（结构化详看），其余同前 -->
-    <div class="tabs" id="report-tabs">
-      <div class="tab active" onclick="switchTab('r-summary')">综合研判</div>
-      <div class="tab" onclick="switchTab('r-fundamentals')">基本面</div>
-      <div class="tab" onclick="switchTab('r-market')">市场面</div>
-      <div class="tab" onclick="switchTab('r-news')">媒体面</div>
-      <div class="tab" onclick="switchTab('r-debate')">研究决策</div>
-      <div class="tab" onclick="switchTab('r-risk')">风控</div>
-    </div>
-    <div id="r-summary" class="tab-content active">
-      <div class="card">
-        <h3>综合研判</h3>
-        <div class="row">
-          <div class="metric-card"><div class="metric-label">建议</div><div class="metric-value" id="t-verdict" style="font-size:24px">--</div></div>
-          <div class="metric-card"><div class="metric-label">置信度</div><div class="metric-value" id="t-conf">--</div></div>
-          <div class="metric-card"><div class="metric-label">仓位/止损</div><div class="metric-value" id="t-position" style="font-size:15px">--</div></div>
+    <!-- 侧边栏导航 + 内容区 -->
+    <div class="report-layout">
+      <div class="report-sidebar no-print">
+        <div class="side-item active" data-tab="r-summary" onclick="switchTab('r-summary')">${TAB_ICONS.summary}<span>综合研判</span></div>
+        <div class="side-item" data-tab="r-fundamentals" onclick="switchTab('r-fundamentals')">${TAB_ICONS.fundamental}<span>基本面</span></div>
+        <div class="side-item" data-tab="r-market" onclick="switchTab('r-market')">${TAB_ICONS.market}<span>市场面</span></div>
+        <div class="side-item" data-tab="r-news" onclick="switchTab('r-news')">${TAB_ICONS.news}<span>媒体面</span></div>
+        <div class="side-item" data-tab="r-debate" onclick="switchTab('r-debate')">${TAB_ICONS.decision}<span>研究决策</span></div>
+        <div class="side-item" data-tab="r-risk" onclick="switchTab('r-risk')">${TAB_ICONS.risk}<span>风控</span></div>
+      </div>
+      <div class="report-content">
+      <div id="r-summary" class="tab-content active">
+        <div class="card">
+          <h3>综合研判</h3>
+          <div class="row">
+            <div class="metric-card"><div class="metric-label">建议</div><div class="metric-value" id="t-verdict" style="font-size:24px">--</div></div>
+            <div class="metric-card"><div class="metric-label">置信度</div><div class="metric-value" id="t-conf">--</div></div>
+            <div class="metric-card"><div class="metric-label">仓位/止损</div><div class="metric-value" id="t-position" style="font-size:15px">--</div></div>
+          </div>
+          <div id="t-logic" class="md"></div>
+          <div id="t-risks" class="md"></div>
+          <div class="md" style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px">${md(results.overview)}</div>
         </div>
-        <div id="t-logic" class="md"></div>
-        <div id="t-risks" class="md"></div>
       </div>
-    </div>
-    <div id="r-fundamentals" class="tab-content"><div class="card"><div class="md">${md(results.fundamentals)}</div></div></div>
-    <div id="r-market" class="tab-content"><div class="card"><div class="md">${md(results.market)}</div></div></div>
-    <div id="r-news" class="tab-content"><div class="card"><div class="md">${md(results.news)}</div></div></div>
-    <div id="r-debate" class="tab-content">
-      <div class="row">
-        <div class="compare-side"><h4>🐂 看多</h4><div class="md">${md(results.bull)}</div></div>
-        <div class="compare-side"><h4>🐻 看空</h4><div class="md">${md(results.bear)}</div></div>
+      <div id="r-fundamentals" class="tab-content"><div class="card"><div class="md">${md(results.fundamentals)}</div></div></div>
+      <div id="r-market" class="tab-content"><div class="card"><div class="md">${md(results.market)}</div></div></div>
+      <div id="r-news" class="tab-content"><div class="card"><div class="md">${md(results.news)}</div></div></div>
+      <div id="r-debate" class="tab-content">
+        <div class="row">
+          <div class="compare-side"><h4>🐂 看多</h4><div class="md">${md(results.bull)}</div></div>
+          <div class="compare-side"><h4>🐻 看空</h4><div class="md">${md(results.bear)}</div></div>
+        </div>
+        <div class="card" style="margin-top:12px"><h3>研究决策</h3><div class="md">${md(results.decision)}</div></div>
       </div>
-      <div class="card" style="margin-top:12px"><h3>研究决策</h3><div class="md">${md(results.decision)}</div></div>
-    </div>
-    <div id="r-risk" class="tab-content">
-      <div class="card"><h3>风险清单</h3><div class="md">${md(results.risk_list)}</div></div>
-      <div class="card"><h3>风险评估</h3><div class="md">${md(results.risk_rating)}</div></div>
-      <div class="card"><h3>风控方案</h3><div class="md">${md(results.risk_plan)}</div></div>
-      <div class="card"><h3>最终裁决</h3><div class="md">${md(results.risk_verdict)}</div></div>
+      <div id="r-risk" class="tab-content">
+        <div class="card"><h3>风险清单</h3><div class="md">${md(results.risk_list)}</div></div>
+        <div class="card"><h3>风险评估</h3><div class="md">${md(results.risk_rating)}</div></div>
+        <div class="card"><h3>风控方案</h3><div class="md">${md(results.risk_plan)}</div></div>
+        <div class="card"><h3>最终裁决</h3><div class="md">${md(results.risk_verdict)}</div></div>
+      </div>
+      </div>
     </div>
 
     <div class="data-source">数据来源: 东方财富 · 腾讯财经 · 巨潮资讯网</div>
@@ -469,9 +484,10 @@ async function saveSettings() {
 
 function switchTab(id) {
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.side-item').forEach(t => t.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  document.querySelector(`.tab[onclick*="${id}"]`).classList.add('active');
+  const el = document.querySelector(`.side-item[data-tab="${id}"]`);
+  if (el) el.classList.add('active');
 }
 
 // === 初始化 ===

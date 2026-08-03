@@ -2,7 +2,7 @@ const STEPS = [
   '基本面分析', '市场分析', '新闻分析',
   '看多论证', '看空论证', '研究决策',
   '风险清单', '风险评估', '风控方案', '风控裁决',
-  '综合结论'
+  '综合结论', '综合研判'
 ];
 
 // 统一要求：markdown 输出、禁止 JSON/代码块
@@ -295,7 +295,23 @@ ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question}
 风险裁决:\n${this.results.risk_verdict}`
     );
 
-    this.onProgress(11, '完成');
+    this.onProgress(11, '综合研判');
+    this.results.overview = await this.callLLM(
+      `你是首席分析师。基于以下全部报告，撰写一份"综合研判执行摘要"（markdown，总字数不超过 400 字）：
+1. 开篇用一段话（120 字内）给出总体研判
+2. ## 关键判断：3-5 条，每条一句话（必须综合基本面/市场/研究决策/风控的观点，不得只复述单一 tab）
+3. ## 操作参考：方向 | 建议仓位 | 止损位（依据来自研究决策与风控裁决）
+4. ## 主要风险：3 条
+
+【硬性要求】你的方向判断必须与下方【综合结论】完全一致（不得改变方向/置信度/仓位），只允许展开理由与依据。不要输出 JSON。`,
+      `综合结论:\n${this.results.summary}\n\n基本面:\n${this.results.fundamentals}
+市场:\n${this.results.market}
+新闻:\n${this.results.news}
+研究决策:\n${this.results.decision}
+风控裁决:\n${this.results.risk_verdict}`
+    );
+
+    this.onProgress(12, '完成');
     return this.results;
   }
 }

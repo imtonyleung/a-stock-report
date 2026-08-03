@@ -59,6 +59,33 @@ label { display: block; font-size: 13px; font-weight: 600; color: #4a5568; margi
 .tab-content { display: none; }
 .tab-content.active { display: block; }
 
+/* 报告侧边栏导航（商务简洁：左栏 + 图标 + 蓝色选中条） */
+.report-layout { display: flex; gap: 16px; align-items: flex-start; }
+.report-sidebar {
+  width: 176px; min-width: 176px;
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;
+  padding: 10px 8px; position: sticky; top: 12px;
+}
+.side-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; margin: 2px 0; border-radius: 8px;
+  font-size: 13px; color: #4a5568; cursor: pointer;
+  border-left: 3px solid transparent; user-select: none;
+}
+.side-item svg { flex-shrink: 0; opacity: 0.75; }
+.side-item:hover { background: #eef2f7; }
+.side-item.active {
+  background: #e6f1fb; color: #185fa5; font-weight: 500;
+  border-left-color: #185fa5;
+}
+.side-item.active svg { opacity: 1; }
+.report-content { flex: 1; min-width: 0; }
+@media (max-width: 720px) {
+  .report-layout { flex-direction: column; }
+  .report-sidebar { width: 100%; min-width: 0; display: flex; overflow-x: auto; gap: 4px; position: static; }
+  .side-item { white-space: nowrap; }
+}
+
 /* 对比框 */
 .compare-box { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
 .compare-side { padding: 16px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0; }
