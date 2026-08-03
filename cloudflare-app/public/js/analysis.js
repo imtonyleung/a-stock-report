@@ -1,6 +1,7 @@
 const STEPS = [
   '基本面分析', '市场分析', '新闻分析',
-  '看多论证', '看空论证', '研究决策',
+  '看多论证', '看空论证', '看多反驳',
+  '研究决策',
   '风险清单', '风险评估', '风控方案', '风控裁决',
   '综合结论', '综合研判'
 ];
@@ -148,6 +149,7 @@ ${panel ? `【投资者面板(23位)】看多${panel.bull} | 看空${panel.bear}
     const dragon = d.dragon_tiger || [];
     const nb = d.northbound || {};
     const boards = this.mergeBoards();
+    const lub = d.limit_up_board || [];
 
     // 历史资金流趋势：近5日主力净流入
     const last5 = fh.slice(-5).map(x => `${x.date.slice(5)}:${fmtBig(x.main_net)}`).join(' ');
@@ -160,11 +162,12 @@ ${panel ? `【投资者面板(23位)】看多${panel.bull} | 看空${panel.bear}
 【大宗交易】${block.length ? block.map(b => `${b.date}:成交${fmt(b.price)}元(${fmt(b.premium_pct, 2)}%折溢价)${b.amount ? fmtBig(b.amount) : ''}`).join(' | ') : '近期无大宗交易'}
 【龙虎榜(近30日)】${dragon.length ? dragon.map(x => `${x.date}:${x.reason || '上榜'} 净买${x.net_buy_wan}万`).join(' | ') : '近30日未上龙虎榜'}
 【北向资金(市场级)】沪股通当日净买入=${nb.hgt_net_yi !== null && nb.hgt_net_yi !== undefined ? fmt(nb.hgt_net_yi, 2) + '亿' : '--'} | 深股通当日净买入=${nb.sgt_net_yi !== null && nb.sgt_net_yi !== undefined ? fmt(nb.sgt_net_yi, 2) + '亿' : '--'}（全市场外资情绪，非个股）
+${lub.length ? `【今日涨停归因榜(同花顺,前${Math.min(lub.length, 10)}只)】${lub.slice(0, 10).map(x => `${x.name}(${x.code}) +${fmt(x.change_pct, 1)}% 题材:${x.reason || '--'}`).join(' | ')}` : ''}
 【板块归属】${boards.length ? boards.map(b => `${b.name}${b.hit ? '(热门' + b.hit + ')' : ''}${b.tags.includes('热门') ? '🔥' : ''}`).join('、') : '无'}
     `.trim();
   }
 
-  // ---------- [媒体面组] 新闻/公告/互动易 ----------
+  // ---------- [媒体面组] 新闻/公告/互动易/市场快讯 ----------
   buildNewsContext() {
     const d = this.data;
     return `
@@ -174,6 +177,8 @@ ${(d.news || []).map((n, i) => `${i + 1}. [${n.time || '--'}] ${n.title}（${n.s
 ${(d.announcements || []).map((a, i) => `${i + 1}. [${a.date || '--'}] ${a.title}（${a.type || ''}）`).join('\n') || '无'}
 【互动易问答】
 ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question} 答:${qa.answer ? qa.answer.slice(0, 80) : '(未回复)'}（${qa.ask_time}）`).join('\n') || '无'}
+【市场快讯（宏观/政策/全球）】
+${(d.market_flash || []).map((n, i) => `${i + 1}. [${n.time || '--'}] ${n.title}${n.content ? '：' + n.content : ''}`).join('\n') || '无'}
     `.trim();
   }
 
@@ -244,53 +249,66 @@ ${trap ? `【陷阱信号(UZI)】命中${trap.count}条（评分${trap.score}）
       `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}\n投资者面板: ${this.panelSummary()}`
     );
 
-    // Step 5: 看空
+    // Step 5: 看空（先看多看空论据再输出，形成第一轮交锋）
     this.onProgress(4, '看空论证');
     this.results.bear = await this.callLLM(
-      `你是一位看跌研究员，基于以下报告给出看空理由。${MD_RULE} 包含小节：## 核心逻辑、## 估值风险、## 负面因素、## 置信度`,
-      `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}\n投资者面板: ${this.panelSummary()}`
+      `你是一位看跌研究员，基于以下报告给出看空理由。${MD_RULE} 包含小节：## 核心逻辑、## 估值风险、## 负面因素、## 置信度
+
+【辩论要求】请先阅读下方【看多观点】，逐条审视其逻辑漏洞，再给出你的看空论证。`,
+      `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}\n投资者面板: ${this.panelSummary()}\n\n【看多观点】\n${this.results.bull}`
     );
 
-    // Step 6: 研究决策(含执行)
-    this.onProgress(5, '研究决策');
+    // Step 6: 看多反驳（针对看空观点二次论证，完成一轮辩论）
+    this.onProgress(5, '看多反驳');
+    this.results.bull_rebuttal = await this.callLLM(
+      `你是一位看涨研究员，现在需要回应看空方的质疑。${MD_RULE} 包含小节：## 反驳要点、## 坚持的核心逻辑、## 修正后的置信度
+
+【辩论要求】逐条回应下方【看空观点】，哪些质疑成立需要修正，哪些不成立给出理由。最后给出修正后的看多结论。`,
+      `看空观点:\n${this.results.bear}\n\n你之前的看多观点:\n${this.results.bull}\n基本面:\n${this.results.fundamentals}`
+    );
+
+    // Step 7: 研究决策(含执行)（辩论完成后综合裁决）
+    this.onProgress(6, '研究决策');
     this.results.decision = await this.callLLM(
-      `你是研究经理，综合多空观点后给出决策。当前股价为 ${this.data.quote?.price || '--'} 元。${MD_RULE} 包含小节：## 方向（看多/看空/中性）、## 核心依据、## 入场区间、## 止损位、## 建议仓位(%)`,
-      `看多:\n${this.results.bull}\n\n看空:\n${this.results.bear}\n\n投资者面板(23位评委多空): ${this.panelSummary()}`
+      `你是研究经理，综合多空辩论后给出决策。当前股价为 ${this.data.quote?.price || '--'} 元。
+【A股交易规则约束】决策必须遵守：① T+1 制度（当日买入次日才能卖）② 涨跌停限制（主板±10%、创业板/科创板±20%）③ 最小交易单位 100 股（1手）整数倍 ④ 建议仓位是占总资金比例。
+${MD_RULE} 包含小节：## 方向（看多/看空/中性）、## 核心依据、## 入场区间、## 止损位、## 建议仓位(%)`,
+      `看多:\n${this.results.bull}\n\n看空:\n${this.results.bear}\n\n看多反驳:\n${this.results.bull_rebuttal}\n\n投资者面板(23位评委多空): ${this.panelSummary()}`
     );
 
     // 再次分隔
     this.messages = [];
 
     // Step 7: 风险清单（收[风控组] + 前序，设计：Risky 收 trap_signals/资金）
-    this.onProgress(6, '风险清单');
+    this.onProgress(7, '风险清单');
     this.results.risk_list = await this.callLLM(
       `你是一位激进风控分析师，基于以下报告和风险数据列出风险清单。${MD_RULE} 每项风险用 - 列表，包含：风险名称、类型（政策/竞争/财务/估值/技术）、描述、是否已验证`,
       `【风险数据】\n${this.buildStockContext('risk')}\n\n基本面:\n${this.results.fundamentals}\n研究决策:\n${this.results.decision}`
     );
 
     // Step 8: 风险评估
-    this.onProgress(7, '风险评估');
+    this.onProgress(8, '风险评估');
     this.results.risk_rating = await this.callLLM(
       `基于风险清单给出概率×影响评级。${MD_RULE} 每项用 - 列表，包含：风险名称、概率（高/中/低）、影响（重大/中等/轻微）、综合评分`,
       `风险清单:\n${this.results.risk_list}\n基本面:\n${this.results.fundamentals}`
     );
 
     // Step 9: 风控方案
-    this.onProgress(8, '风控方案');
+    this.onProgress(9, '风控方案');
     this.results.risk_plan = await this.callLLM(
       `给出具体风控方案。${MD_RULE} 包含小节：## 总仓位建议、## 止损线、## 观察清单`,
       `风险清单:\n${this.results.risk_list}\n风险评估:\n${this.results.risk_rating}\n研究决策:\n${this.results.decision}`
     );
 
     // Step 10: 风控裁决
-    this.onProgress(9, '风控裁决');
+    this.onProgress(10, '风控裁决');
     this.results.risk_verdict = await this.callLLM(
       `作为风险总监给出最终裁决。${MD_RULE} 包含小节：## 综合风险评级（低/中/高/极高）、## 核心风险点 TOP3、## 仓位建议、## 预警条件`,
       `风险清单:\n${this.results.risk_list}\n风险评估:\n${this.results.risk_rating}\n风控方案:\n${this.results.risk_plan}\n基本面:\n${this.results.fundamentals}`
     );
 
     // Step 11: 综合结论
-    this.onProgress(10, '综合结论');
+    this.onProgress(11, '综合结论');
     this.results.summary = await this.callLLM(
       `你是首席分析师，基于以下5份报告精炼出最终结论。请严格按下面的纯文本格式输出（不要用任何 markdown 符号如 * # > \`，要点用 ▶ 开头）：
 
@@ -330,7 +348,7 @@ ${trap ? `【陷阱信号(UZI)】命中${trap.count}条（评分${trap.score}）
     );
 
     // Step 12: 综合研判（收全部报告 + trap 摘要）
-    this.onProgress(11, '综合研判');
+    this.onProgress(12, '综合研判');
     this.results.overview = await this.callLLM(
       `你是首席分析师。基于以下全部报告，撰写一份"综合研判执行摘要"（markdown，总字数不超过 400 字）：
 1. 开篇用一段话（120 字内）给出总体研判
@@ -347,7 +365,7 @@ ${trap ? `【陷阱信号(UZI)】命中${trap.count}条（评分${trap.score}）
 陷阱信号(UZI): ${this.trapSummary()}`
     );
 
-    this.onProgress(12, '完成');
+    this.onProgress(13, '完成');
     // UZI 结果随报告一起返回（前端展示用）
     this.results.uzi = this.uzi;
     return this.results;

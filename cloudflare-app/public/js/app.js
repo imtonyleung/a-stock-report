@@ -173,9 +173,9 @@ async function startAnalysis() {
       model: active.model
     }, (step, name) => {
       // 映射到 10%~100%：step0→10%、step11→92%、step12→100%，避免从抓数据的 5% 回退
-      const pct = 10 + Math.round((step / 12) * 90);
+      const pct = 10 + Math.round((step / 13) * 90);
       document.getElementById('progress-fill').style.width = pct + '%';
-      document.getElementById('progress-text').textContent = `${name} (${step}/12)`;
+      document.getElementById('progress-text').textContent = `${name} (${step}/13)`;
     });
 
     const results = await engine.run();
@@ -315,6 +315,7 @@ function renderReport(data, results) {
           <div class="compare-side"><h4>🐂 看多</h4><div class="md">${md(results.bull)}</div></div>
           <div class="compare-side"><h4>🐻 看空</h4><div class="md">${md(results.bear)}</div></div>
         </div>
+        <div class="card" style="margin-top:12px"><h3>⚔️ 看多反驳</h3><div class="md">${md(results.bull_rebuttal)}</div></div>
         <div class="card" style="margin-top:12px"><h3>研究决策</h3><div class="md">${md(results.decision)}</div></div>
       </div>
       <div id="r-risk" class="tab-content">

@@ -543,6 +543,51 @@ export async function fetchNorthbound() {
 }
 
 // ============================================================
+// 市场级快讯（东财 7x24 快讯；财联社 nodeapi 已下线 404，不再尝试）
+// ============================================================
+export async function fetchMarketFlash(limit = 8) {
+  try {
+    const d = await fetchJSON(
+      `https://np-weblist.eastmoney.com/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=${limit}&req_trace=${Date.now()}`,
+      { Referer: 'https://kuaixun.eastmoney.com/' }, 12000
+    );
+    const rows = (d && d.data && d.data.fastNewsList) || [];
+    return rows.map(it => ({
+      title: str(it.title),
+      content: str(it.summary).slice(0, 200),
+      time: str(it.showTime),
+      source: '东财7x24'
+    }));
+  } catch (e) {
+    return [];
+  }
+}
+
+// ============================================================
+// 同花顺当日涨停归因榜（人工题材标签，如"算力租赁+AI政务"）
+// https 版可用（实测 2026-08-04，83 只）
+// ============================================================
+export async function fetchLimitUpBoard(limit = 20) {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const d = await fetchJSON(
+      `https://zx.10jqka.com.cn/event/api/getharden/date/${today}/orderby/date/orderway/desc/charset/GBK/`,
+      {}, 12000
+    );
+    const rows = (d && d.data) || [];
+    return rows.slice(0, limit).map(r => ({
+      code: str(r.code),
+      name: str(r.name),
+      change_pct: num(r.zhangfu),
+      turnover_pct: num(r.huanshou),
+      reason: str(r.reason)
+    }));
+  } catch (e) {
+    return [];
+  }
+}
+
+// ============================================================
 // 主入口：抓取全部 → StockRecord（大表原始层）
 // 分批并发（每批 ≤6）：一次性 20 并发会触发东财限流导致全量失败
 // ============================================================
@@ -577,11 +622,13 @@ export async function fetchAllStockData(code) {
   ]);
   await delay(200);
 
-  const [flowHistory, industryVal, valPct, northbound] = await Promise.all([
+  const [flowHistory, industryVal, valPct, northbound, marketFlash, limitUpBoard] = await Promise.all([
     fetchFundFlowHistory(code).catch(() => []),
     fetchIndustryValuation(code).catch(() => null),
     fetchValuationPercentile(code, quote).catch(() => null),
-    fetchNorthbound().catch(() => null)
+    fetchNorthbound().catch(() => null),
+    fetchMarketFlash().catch(() => []),
+    fetchLimitUpBoard().catch(() => [])
   ]);
 
   const market = marketOf(code);
@@ -593,6 +640,7 @@ export async function fetchAllStockData(code) {
     dragon_tiger: dragon, holder_num: holder, eps_forecast: forecast,
     investor_qa: qa, lockup, industry_valuation: industryVal,
     valuation_percentile: valPct, northbound,
+    market_flash: marketFlash, limit_up_board: limitUpBoard,
     profile_url: `https://quote.eastmoney.com/${market.toLowerCase()}${code}.html`,
     ts: new Date().toISOString()
   };
