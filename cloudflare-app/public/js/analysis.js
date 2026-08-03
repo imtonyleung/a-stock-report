@@ -103,7 +103,7 @@ class AnalysisEngine {
     }));
   }
 
-  // ---------- [基本面组] 财务/估值/一致预期 ----------
+  // ---------- [基本面组] 财务/估值/一致预期/投资者面板 ----------
   buildFundamentalContext() {
     const d = this.data;
     const f = d.financials || {};
@@ -112,6 +112,7 @@ class AnalysisEngine {
     const ef = d.eps_forecast || {};
     const peCur = d.quote && d.quote.pe_ttm;
     const pbCur = d.quote && d.quote.pb;
+    const panel = this.uzi && this.uzi.investor_panel;
 
     const peLine = vp.pe
       ? `PE(TTM)=${fmt(peCur)}，历史5年分位${fmt(vp.pe.percentile, 1)}%（区间${fmt(vp.pe.min)}~${fmt(vp.pe.max)}，P20/P50/P80=${fmt(vp.pe.p20)}/${fmt(vp.pe.p50)}/${fmt(vp.pe.p80)}）`
@@ -130,6 +131,9 @@ class AnalysisEngine {
 【行业对比】行业"${iv.industry || '--'}"（${iv.stock_count || '--'}家公司）PE中位数=${fmt(iv.pe_median, 1)}，PB中位数=${fmt(iv.pb_median, 2)}
 【一致预期】${ef.org_count ? `${ef.org_count}家机构覆盖（买入${ef.buy_count}/增持${ef.add_count}/${ef.reduce_count ? '减持' + ef.reduce_count : ''}）` : '暂无机构覆盖'}
 ${(ef.forecast || []).map(x => `  ${x.year}${x.mark === 'E' ? '(预测)' : '(实际)'}: EPS=${fmt(x.eps)}`).join('\n') || ''}
+${panel ? `【投资者面板(23位)】看多${panel.bull} | 看空${panel.bear} | 中性${panel.neutral}
+看多评委: ${panel.detail.filter(x => x.stance === '看多').map(x => x.name).join('、') || '无'}
+看空评委: ${panel.detail.filter(x => x.stance === '看空').map(x => x.name).join('、') || '无'}` : ''}
     `.trim();
   }
 
@@ -173,19 +177,21 @@ ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question}
     `.trim();
   }
 
-  // ---------- [风控组] 股东户数/解禁/分红/负债 ----------
+  // ---------- [风控组] 股东户数/解禁/分红/负债/陷阱信号 ----------
   buildRiskContext() {
     const d = this.data;
     const h = d.holder_num || [];
     const lk = d.lockup || {};
     const div = d.dividend || [];
     const f = d.financials || {};
+    const trap = this.uzi && this.uzi.trap_signals;
     return `
 【股东户数变化】${h.length ? h.map(x => `${x.date.slice(0, 7)}:${fmtBig(x.holder_num)}户(环比${fmt(x.change_ratio, 1)}%)`).join(' | ') : '暂无数据'}
 【限售解禁】${(lk.upcoming || []).length ? `未来90天待解禁: ${lk.upcoming.map(x => `${x.date}(${x.type || '未知'})${x.shares ? fmtBig(x.shares) + '股' : ''}`).join(' | ')}` : '未来90天无解禁'} ${(lk.history || []).length ? `| 历史解禁${lk.history.length}次` : ''}
 【分红历史】${div.length ? div.slice(0, 5).map(x => `${x.date}:每股${fmt(x.bonus_rmb)}元${x.transfer_ratio ? '+每10股转' + fmt(x.transfer_ratio, 1) : ''}`).join(' | ') : '暂无分红记录'}
 【财务风险项】资产负债率=${fmt(f.debt_ratio, 1)}% | 经营现金流=${fmtBig(f.op_cashflow)}（与净利${f.net_profit && f.op_cashflow < 0 ? '背离' : '方向一致'}）
 【筹码与估值警戒】股东户数${h.length ? (h[0].change_ratio && h[0].change_ratio < 0 ? '环比减少(筹码集中)' : '') : ''} | PE分位=${d.valuation_percentile?.pe ? fmt(d.valuation_percentile.pe.percentile, 1) + '%' : '--'}
+${trap ? `【陷阱信号(UZI)】命中${trap.count}条（评分${trap.score}）：${trap.signals.map(s => `${s.name}(${s.level})`).join('、') || '未命中'}` : ''}
     `.trim();
   }
 
@@ -203,6 +209,9 @@ ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question}
   async run() {
     this.messages = [];
     this.results = {};
+
+    // UZI 纯算（浏览器端）：23 位评委 + 6 条陷阱信号
+    this.uzi = (typeof computeUZI === 'function') ? computeUZI(this.data) : null;
 
     // Step 1: 基本面分析（收[基本面组]）
     this.onProgress(0, '基本面分析');
@@ -232,21 +241,21 @@ ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question}
     this.onProgress(3, '看多论证');
     this.results.bull = await this.callLLM(
       `你是一位看涨研究员，基于以下报告给出看多逻辑。${MD_RULE} 包含小节：## 核心逻辑、## 估值支撑、## 催化剂、## 置信度`,
-      `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}`
+      `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}\n投资者面板: ${this.panelSummary()}`
     );
 
     // Step 5: 看空
     this.onProgress(4, '看空论证');
     this.results.bear = await this.callLLM(
       `你是一位看跌研究员，基于以下报告给出看空理由。${MD_RULE} 包含小节：## 核心逻辑、## 估值风险、## 负面因素、## 置信度`,
-      `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}`
+      `基本面:\n${this.results.fundamentals}\n市场:\n${this.results.market}\n新闻:\n${this.results.news}\n投资者面板: ${this.panelSummary()}`
     );
 
     // Step 6: 研究决策(含执行)
     this.onProgress(5, '研究决策');
     this.results.decision = await this.callLLM(
       `你是研究经理，综合多空观点后给出决策。当前股价为 ${this.data.quote?.price || '--'} 元。${MD_RULE} 包含小节：## 方向（看多/看空/中性）、## 核心依据、## 入场区间、## 止损位、## 建议仓位(%)`,
-      `看多:\n${this.results.bull}\n\n看空:\n${this.results.bear}`
+      `看多:\n${this.results.bull}\n\n看空:\n${this.results.bear}\n\n投资者面板(23位评委多空): ${this.panelSummary()}`
     );
 
     // 再次分隔
@@ -320,6 +329,7 @@ ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question}
 风险裁决:\n${this.results.risk_verdict}`
     );
 
+    // Step 12: 综合研判（收全部报告 + trap 摘要）
     this.onProgress(11, '综合研判');
     this.results.overview = await this.callLLM(
       `你是首席分析师。基于以下全部报告，撰写一份"综合研判执行摘要"（markdown，总字数不超过 400 字）：
@@ -333,10 +343,29 @@ ${(d.investor_qa || []).slice(0, 5).map((qa, i) => `${i + 1}. 问:${qa.question}
 市场:\n${this.results.market}
 新闻:\n${this.results.news}
 研究决策:\n${this.results.decision}
-风控裁决:\n${this.results.risk_verdict}`
+风控裁决:\n${this.results.risk_verdict}
+陷阱信号(UZI): ${this.trapSummary()}`
     );
 
     this.onProgress(12, '完成');
+    // UZI 结果随报告一起返回（前端展示用）
+    this.results.uzi = this.uzi;
     return this.results;
+  }
+
+  // UZI 评委多空摘要（给看多/看空/研究决策引用）
+  panelSummary() {
+    const p = this.uzi && this.uzi.investor_panel;
+    if (!p) return '（无）';
+    const bulls = p.detail.filter(x => x.stance === '看多').map(x => x.name).join('、');
+    const bears = p.detail.filter(x => x.stance === '看空').map(x => x.name).join('、');
+    return `看多${p.bull}位（${bulls || '无'}）；看空${p.bear}位（${bears || '无'}）；中性${p.neutral}位`;
+  }
+
+  // UZI 陷阱信号摘要（给综合研判引用）
+  trapSummary() {
+    const t = this.uzi && this.uzi.trap_signals;
+    if (!t) return '（无）';
+    return t.count ? `命中${t.count}条（评分${t.score}）：${t.signals.map(s => `${s.name}(${s.level})`).join('、')}` : '未命中';
   }
 }

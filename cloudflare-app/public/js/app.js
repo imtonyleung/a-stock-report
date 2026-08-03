@@ -221,6 +221,11 @@ function renderReport(data, results) {
   // 解析综合结论
   const summary = results.summary || '';
 
+  // UZI 结果（评委面板 + 陷阱信号）
+  const uzi = results.uzi || null;
+  const panel = uzi && uzi.investor_panel;
+  const trap = uzi && uzi.trap_signals;
+
   // 股票名称容错链：东财名 → 腾讯名 → 代码
   const stockName = info.name || q.name || data.code || '--';
   // 暴露给导出 PDF 使用
@@ -294,7 +299,9 @@ function renderReport(data, results) {
             <div class="metric-card"><div class="metric-label">建议</div><div class="metric-value" id="t-verdict" style="font-size:24px">--</div></div>
             <div class="metric-card"><div class="metric-label">置信度</div><div class="metric-value" id="t-conf">--</div></div>
             <div class="metric-card"><div class="metric-label">仓位/止损</div><div class="metric-value" id="t-position" style="font-size:15px">--</div></div>
+            ${panel ? `<div class="metric-card"><div class="metric-label">评委多空（${panel.total}位）</div><div class="metric-value" style="font-size:18px">🐂${panel.bull} : ${panel.bear}🐻</div></div>` : ''}
           </div>
+          ${panel ? `<div style="margin-top:8px;font-size:12px;color:#64748b">看多：${panel.detail.filter(x=>x.stance==='看多').map(x=>x.name).join('、')||'无'}　|　看空：${panel.detail.filter(x=>x.stance==='看空').map(x=>x.name).join('、')||'无'}</div>` : ''}
           <div id="t-logic" class="md"></div>
           <div id="t-risks" class="md"></div>
           <div class="md" style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px">${md(results.overview)}</div>
@@ -311,6 +318,9 @@ function renderReport(data, results) {
         <div class="card" style="margin-top:12px"><h3>研究决策</h3><div class="md">${md(results.decision)}</div></div>
       </div>
       <div id="r-risk" class="tab-content">
+        ${trap ? `<div class="card"><h3>⚠️ 陷阱信号（UZI 自动检测）</h3>${trap.count
+          ? trap.signals.map(s => `<div style="padding:8px 0;border-bottom:1px solid #f1f5f9"><b style="color:${s.level === '高' ? '#dc2626' : '#b45309'}">${s.name}</b> <span style="font-size:12px;color:#92400e;background:#fef3c7;padding:1px 8px;border-radius:10px">${s.level}</span><div style="font-size:13px;color:#475569;margin-top:2px">${s.desc}</div></div>`).join('')
+          : '<div style="color:#16a34a;font-size:14px;padding:4px 0">✅ 未命中陷阱信号</div>'}</div>` : ''}
         <div class="card"><h3>风险清单</h3><div class="md">${md(results.risk_list)}</div></div>
         <div class="card"><h3>风险评估</h3><div class="md">${md(results.risk_rating)}</div></div>
         <div class="card"><h3>风控方案</h3><div class="md">${md(results.risk_plan)}</div></div>
