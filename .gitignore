@@ -1,0 +1,19 @@
+# ===== 备份目录 =====
+cloudflare-app.bak-*/
+
+# ===== 运行时/工具目录 =====
+.agents/
+.codex/
+data/
+logs/
+outputs/
+work/
+
+# ===== Cloudflare/wrangler =====
+cloudflare-app/.wrangler/
+cloudflare-app/node_modules/
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,12 @@
+name = "stock-analysis-api"
+main = "src/index.js"
+compatibility_date = "2026-07-29"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stock-analysis-db"
+database_id = "ab493a39-d4ad-47aa-94b4-55d7976b53c5"
+
+[[kv_namespaces]]
+binding = "SESSIONS"
+id = "f5e30452a48a4b73b4ff03becff71d1c"

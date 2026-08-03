@@ -1,0 +1,40 @@
+const API_BASE = 'https://api.stockrpt.dpdns.org';
+const API = {
+  token: localStorage.getItem('token'),
+
+  async request(method, path, body) {
+    const opt = { method, headers: { 'Content-Type': 'application/json' } };
+    if (this.token) opt.headers['Authorization'] = 'Bearer ' + this.token;
+    if (body) opt.body = JSON.stringify(body);
+    const r = await fetch(API_BASE + path, opt);
+    // 会话过期（401，非登录接口）：清登录态并回到登录页
+    if (r.status === 401 && path !== '/api/login') {
+      this.logout();
+      if (typeof this.onUnauthorized === 'function') this.onUnauthorized();
+    }
+    // 先取文本再尝试 JSON.parse，避免非 JSON 响应（如 Cloudflare 错误页）直接抛 "Unexpected end of JSON input"
+    const text = await r.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+    if (!r.ok) throw new Error((data && data.error) || `请求失败 (HTTP ${r.status})`);
+    return data;
+  },
+
+  register(email, password) { return this.request('POST', '/api/register', { email, password }); },
+  login(email, password) {
+    return this.request('POST', '/api/login', { email, password }).then(d => {
+      if (!d || !d.token) throw new Error('登录失败：未返回 token');
+      this.token = d.token; localStorage.setItem('token', d.token); return d;
+    });
+  },
+  logout() { this.token = null; localStorage.removeItem('token'); },
+
+  getSettings() { return this.request('GET', '/api/settings'); },
+  saveSettings(s) { return this.request('PUT', '/api/settings', s); },
+
+  fetchStockData(stockCode) { return this.request('POST', '/api/fetch-data', { stockCode }); },
+
+  isLoggedIn() { return !!this.token; }
+};
+
+// v3 (2026-08-03: 自定义域名 + 友好错误处理)
