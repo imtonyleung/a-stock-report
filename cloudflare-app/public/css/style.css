@@ -142,6 +142,11 @@ th { background: #f8fafc; font-weight: 600; color: #64748b; }
   body { background: #fff; color: #000; }
   #nav-bar, .no-print, .tabs, .btn, .progress-bar, .progress-text { display: none !important; }
   #page-content { max-width: 100%; }
+  /* 关键指标：打印时强制 4 列一行（页面浏览保持 auto-fill 自适应） */
+  .metrics { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .metric-card { padding: 10px; }
+  .metric-value { font-size: 16px; }
+  .metric-compare { font-size: 11px; }
   .card { box-shadow: none; border: 1px solid #d1d9e6; break-inside: avoid; page-break-inside: avoid; margin-bottom: 16px; }
   .summary-card { background: #fff !important; color: #000 !important; border: 2px solid #1a56db; break-inside: avoid; }
   .summary-card h1, .summary-card .bullet-list li, .summary-card .summary-verdict,
