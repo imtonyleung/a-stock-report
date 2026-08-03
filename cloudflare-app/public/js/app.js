@@ -178,7 +178,7 @@ async function startAnalysis() {
     renderReport(stockData, results);
   } catch (e) {
     document.getElementById('progress-area').innerHTML +=
-      `<div class="alert alert-error">❌ ${e.message}</div>`;
+      `<div class="alert alert-error">❌ ${String(e.message).replace(/\n/g, '<br>')}</div>`;
   }
   document.getElementById('btn-analyze').disabled = false;
 }

@@ -41,19 +41,44 @@ class AnalysisEngine {
       temperature: 0.7,
       max_tokens: 4096
     };
-    const r = await fetch(this.config.base_url + '/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + this.config.api_key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) {
-      const err = await r.text();
-      throw new Error(`LLM调用失败 (${r.status}): ${err}`);
+    // 自动重试 3 次（指数退避 1s/2s），最终失败抛出带 LLM 原文的错误
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+    let lastErr = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const r = await fetch(this.config.base_url + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + this.config.api_key, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!r.ok) {
+          const errText = await r.text();
+          lastErr = new Error(`LLM 调用失败 (HTTP ${r.status})`);
+          lastErr.status = r.status;
+          lastErr.response = errText;
+          if (attempt < 3) { await delay(1000 * attempt); continue; }
+          break;
+        }
+        const json = await r.json();
+        const reply = json.choices?.[0]?.message?.content || '';
+        if (!reply) {
+          lastErr = new Error('LLM 返回内容为空');
+          if (attempt < 3) { await delay(1000 * attempt); continue; }
+          break;
+        }
+        this.messages.push({ role: 'assistant', content: reply });
+        return reply;
+      } catch (e) {
+        lastErr = e;
+        if (attempt < 3) { await delay(1000 * attempt); continue; }
+      }
     }
-    const json = await r.json();
-    const reply = json.choices?.[0]?.message?.content || '';
-    this.messages.push({ role: 'assistant', content: reply });
-    return reply;
+    // 3 次均失败：组装可读的失败原因（含 LLM 返回原文，帮助用户排查 key/token/网络问题）
+    const head = lastErr?.status ? `LLM 调用失败 (HTTP ${lastErr.status})` : (lastErr?.message || 'LLM 调用失败');
+    const detail = lastErr?.response
+      ? `LLM 返回：${String(lastErr.response).slice(0, 300)}`
+      : (lastErr?.message && lastErr.message !== head ? lastErr.message : '');
+    throw new Error(`${head}（已重试 3 次）${detail ? '\n' + detail : ''}`);
   }
 
   // ---------- 板块合并去重（方案B：名称归一，保留维度，只去真重叠） ----------
