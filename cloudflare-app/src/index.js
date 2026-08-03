@@ -137,6 +137,48 @@ export default {
       return json(data, 200, origin);
     }
 
+    // 报告历史：保存（每用户 FIFO 仅保留最新 10 条）
+    if (path === '/api/reports' && request.method === 'POST') {
+      const userId = await getUserId(request, env);
+      if (!userId) return unauthorized(origin);
+      const { code, stock_name, report_json } = await request.json();
+      if (!code || !stock_name || !report_json) return json({ error: '参数不完整' }, 400, origin);
+      if (typeof report_json !== 'string' || report_json.length > 300000) return json({ error: '报告数据过大' }, 400, origin);
+      await env.DB.prepare(
+        'INSERT INTO reports (user_id, code, stock_name, report_json) VALUES (?, ?, ?, ?)'
+      ).bind(userId, code, stock_name, report_json).run();
+      // FIFO：删除该用户超出最新 10 条的旧记录
+      await env.DB.prepare(
+        `DELETE FROM reports WHERE user_id = ? AND id NOT IN (
+          SELECT id FROM reports WHERE user_id = ? ORDER BY id DESC LIMIT 10
+        )`
+      ).bind(userId, userId).run();
+      return json({ ok: true }, 200, origin);
+    }
+
+    // 报告历史：列表（只列元信息，不含全文）
+    if (path === '/api/reports' && request.method === 'GET') {
+      const userId = await getUserId(request, env);
+      if (!userId) return unauthorized(origin);
+      const list = await env.DB.prepare(
+        'SELECT id, code, stock_name, created_at FROM reports WHERE user_id = ? ORDER BY id DESC LIMIT 10'
+      ).bind(userId).all();
+      return json(list.results || [], 200, origin);
+    }
+
+    // 报告历史：详情（校验归属，防止越权读他人报告）
+    if (path.startsWith('/api/reports/') && request.method === 'GET') {
+      const userId = await getUserId(request, env);
+      if (!userId) return unauthorized(origin);
+      const id = parseInt(path.split('/').pop());
+      if (!id) return json({ error: '报告 ID 无效' }, 400, origin);
+      const r = await env.DB.prepare(
+        'SELECT id, code, stock_name, report_json, created_at FROM reports WHERE id = ? AND user_id = ?'
+      ).bind(id, userId).first();
+      if (!r) return json({ error: '报告不存在' }, 404, origin);
+      return json(r, 200, origin);
+    }
+
     return json({ error: 'Not found' }, 404, origin);
   }
 };

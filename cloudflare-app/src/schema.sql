@@ -18,3 +18,15 @@ CREATE TABLE IF NOT EXISTS llm_settings (
 );
 
 CREATE INDEX IF NOT EXISTS idx_llm_settings_user ON llm_settings(user_id);
+
+-- 报告历史：每用户最多 10 条（FIFO，由 Worker 保存时清理）
+CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  stock_name TEXT NOT NULL,
+  report_json TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id);

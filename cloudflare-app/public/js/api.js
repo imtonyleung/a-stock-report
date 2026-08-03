@@ -34,6 +34,10 @@ const API = {
 
   fetchStockData(stockCode) { return this.request('POST', '/api/fetch-data', { stockCode }); },
 
+  saveReport(report) { return this.request('POST', '/api/reports', report); },
+  listReports() { return this.request('GET', '/api/reports'); },
+  getReport(id) { return this.request('GET', '/api/reports/' + id); },
+
   isLoggedIn() { return !!this.token; }
 };
 

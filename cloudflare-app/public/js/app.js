@@ -22,6 +22,7 @@ function renderNav() {
   if (API.isLoggedIn()) {
     nav.innerHTML = `
       <a data-page="analysis" onclick="showAnalysis()">分析</a>
+      <a data-page="reports" onclick="showReports()">历史报告</a>
       <a data-page="settings" onclick="showSettings()">设置</a>
       <a onclick="API.logout(); location.reload()">退出</a>
     `;
@@ -142,6 +143,7 @@ function showAnalysis() {
 async function startAnalysis() {
   const code = document.getElementById('stock-code').value.trim();
   if (!/^\d{6}$/.test(code)) { alert('请输入6位股票代码'); return; }
+  window._viewingHistory = false; // 新分析：允许自动保存
 
   document.getElementById('btn-analyze').disabled = true;
   document.getElementById('btn-export').disabled = true;
@@ -338,6 +340,22 @@ function renderReport(data, results) {
   // 解析综合结论中的结构化字段
   parseSummary(summary);
 
+  // 自动保存到历史（仅新分析保存，历史回看不重复保存）
+  if (!window._viewingHistory) {
+    clearTimeout(window._saveTimer);
+    window._saveTimer = setTimeout(() => {
+      API.saveReport({
+        code: data.code,
+        stock_name: stockName,
+        report_json: JSON.stringify({ data, results })
+      }).catch(() => {});
+    }, 800);
+  }
+
+  // 恢复上次查看的 tab（C4：刷新/新报告后保持在原 tab）
+  const lastTab = localStorage.getItem('lastTab');
+  if (lastTab && document.getElementById(lastTab)) switchTab(lastTab);
+
   // 报告生成完成：启用顶部"导出 PDF"按钮（之前 disabled 等报告生成）
   const exportBtn = document.getElementById('btn-export');
   if (exportBtn) exportBtn.disabled = false;
@@ -504,6 +522,54 @@ function switchTab(id) {
   document.getElementById(id).classList.add('active');
   const el = document.querySelector(`.side-item[data-tab="${id}"]`);
   if (el) el.classList.add('active');
+  localStorage.setItem('lastTab', id);
+}
+
+// === 历史报告页 ===
+async function showReports() {
+  showPage('reports');
+  document.getElementById('page-content').innerHTML = `
+    <div class="page" id="page-reports" style="max-width:640px;margin:0 auto">
+      <div class="card"><h2>历史报告</h2><div id="reports-list">加载中...</div></div>
+    </div>`;
+  try {
+    const list = await API.listReports();
+    const box = document.getElementById('reports-list');
+    if (!list || !list.length) {
+      box.innerHTML = '<p style="color:#64748b;padding:12px 0">暂无历史报告。跑完一次分析后会自动保存（每账户保留最近 10 份）。</p>';
+      return;
+    }
+    box.innerHTML = list.map(r => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eef2f7">
+        <div>
+          <div style="font-weight:600">${r.stock_name} <span style="color:#94a3b8;font-weight:400;font-size:13px">${r.code}</span></div>
+          <div style="font-size:12px;color:#94a3b8">${(r.created_at || '').slice(0, 16).replace('T', ' ')}</div>
+        </div>
+        <button class="btn btn-primary" onclick="viewReport(${r.id})">查看</button>
+      </div>`).join('');
+  } catch (e) {
+    document.getElementById('reports-list').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+// 查看历史报告：用保存的 data+results 重新渲染（支持导出 PDF，不重复保存）
+async function viewReport(id) {
+  showPage('reports');
+  document.getElementById('page-content').innerHTML =
+    '<div class="page" style="max-width:640px;margin:40px auto"><div class="card"><h3>加载报告...</h3></div></div>';
+  try {
+    const r = await API.getReport(id);
+    const saved = JSON.parse(r.report_json);
+    if (!saved || !saved.data || !saved.results) throw new Error('报告数据损坏');
+    window._viewingHistory = true;
+    showAnalysis();
+    renderReport(saved.data, saved.results);
+    window._viewingHistory = false;
+  } catch (e) {
+    window._viewingHistory = false;
+    document.getElementById('page-content').innerHTML =
+      `<div class="page" style="max-width:640px;margin:40px auto"><div class="alert alert-error">${e.message}</div></div>`;
+  }
 }
 
 // === 初始化 ===
