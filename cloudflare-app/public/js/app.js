@@ -24,7 +24,7 @@ function renderNav() {
       <a data-page="analysis" onclick="showAnalysis()">分析</a>
       <a data-page="reports" onclick="showReports()">历史报告</a>
       <a data-page="settings" onclick="showSettings()">设置</a>
-      <a onclick="API.logout(); location.reload()">退出</a>
+      <a onclick="tryLogout()">退出</a>
     `;
   } else {
     nav.innerHTML = `
@@ -144,6 +144,11 @@ async function startAnalysis() {
   const code = document.getElementById('stock-code').value.trim();
   if (!/^\d{6}$/.test(code)) { alert('请输入6位股票代码'); return; }
   window._viewingHistory = false; // 新分析：允许自动保存
+  window._analyzing = true;       // 分析中：锁死导航（防切页破坏进度 DOM 导致中断）
+
+  // 导航锁：视觉禁用（pointer-events + 半透明）
+  const nav = document.getElementById('nav-links');
+  if (nav) nav.classList.add('locked');
 
   document.getElementById('btn-analyze').disabled = true;
   document.getElementById('btn-export').disabled = true;
@@ -168,13 +173,13 @@ async function startAnalysis() {
     document.getElementById('progress-fill').style.width = '5%';
     const stockData = await API.fetchStockData(code);
 
-    // 2. 11次LLM分析
+    // 2. 13轮LLM分析
     const engine = new AnalysisEngine(stockData, {
       base_url: active.base_url.replace(/\/+$/, ''),
       api_key: active.api_key,
       model: active.model
     }, (step, name) => {
-      // 映射到 10%~100%：step0→10%、step11→92%、step12→100%，避免从抓数据的 5% 回退
+      // 映射到 10%~100%：step0→10%、step12→92%、step13→100%，避免从抓数据的 5% 回退
       const pct = 10 + Math.round((step / 13) * 90);
       document.getElementById('progress-fill').style.width = pct + '%';
       document.getElementById('progress-text').textContent = `${name} (${step}/13)`;
@@ -185,8 +190,12 @@ async function startAnalysis() {
   } catch (e) {
     document.getElementById('progress-area').innerHTML +=
       `<div class="alert alert-error">❌ ${String(e.message).replace(/\n/g, '<br>')}</div>`;
+  } finally {
+    // 分析结束（成功/失败/未配置）：解锁导航
+    window._analyzing = false;
+    if (nav) nav.classList.remove('locked');
+    document.getElementById('btn-analyze').disabled = false;
   }
-  document.getElementById('btn-analyze').disabled = false;
 }
 
 function exportPDF() {
@@ -440,6 +449,7 @@ function parseSummary(text) {
 
 // === 设置页 ===
 async function showSettings() {
+  if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再设置'); return; }
   showPage('settings');
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-settings" style="max-width:500px;margin:0 auto">
@@ -525,8 +535,16 @@ function switchTab(id) {
   localStorage.setItem('lastTab', id);
 }
 
+// 退出登录（分析中拦截，防止中断正在跑的报告）
+function tryLogout() {
+  if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再退出'); return; }
+  API.logout();
+  location.reload();
+}
+
 // === 历史报告页 ===
 async function showReports() {
+  if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再查看历史'); return; }
   showPage('reports');
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-reports" style="max-width:640px;margin:0 auto">
