@@ -358,9 +358,9 @@ async function showSettings() {
         <div id="settings-error"></div>
         <div id="settings-form">
           <label>名称</label><input type="text" id="s-name" value="我的模型">
-          <label>API 地址</label><input type="text" id="s-url" value="https://api.deepseek.com/v1" placeholder="https://api.deepseek.com/v1">
+          <label>API 地址</label><input type="text" id="s-url" placeholder="例如 https://api.deepseek.com/v1（支持任意 OpenAI 兼容接口）">
           <label>API Key</label><input type="password" id="s-key" placeholder="sk-xxxxx">
-          <label>模型名</label><input type="text" id="s-model" value="deepseek-chat" placeholder="deepseek-chat 或 gpt-4o-mini 等">
+          <label>模型名</label><input type="text" id="s-model" placeholder="例如 deepseek-chat、gpt-4o-mini 等">
           <div class="row">
             <div><button class="btn btn-secondary" onclick="testLLM()" style="width:100%">测试连接</button></div>
             <div><button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button></div>
