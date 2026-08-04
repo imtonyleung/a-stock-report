@@ -21,11 +21,13 @@ function renderNav() {
   const nav = document.getElementById('nav-links');
   if (API.isLoggedIn()) {
     const isAdmin = localStorage.getItem('isAdmin') === '1';
+    const username = localStorage.getItem('username') || '';
     nav.innerHTML = `
       <a data-page="analysis" onclick="showAnalysis()">分析</a>
       <a data-page="reports" onclick="showReports()">历史报告</a>
       ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
       <a data-page="settings" onclick="showSettings()">设置</a>
+      <span style="color:#64748b;font-size:14px;display:inline-flex;align-items:center">👤 ${username}${isAdmin ? '<span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</span>
       <a onclick="tryLogout()">退出</a>
     `;
   } else {
@@ -58,6 +60,7 @@ async function handleLogin() {
   try {
     const loginRes = await API.login(email, pwd);
     localStorage.setItem('isAdmin', loginRes && loginRes.isAdmin ? '1' : '0');
+    localStorage.setItem('username', (loginRes && loginRes.email) || email);
     renderNav();
     // 登录后检查 LLM 设置：未配置则引导先设置（正确的首次使用流程）
     try {
@@ -621,6 +624,7 @@ function tryLogout() {
   if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再退出'); return; }
   API.logout();
   localStorage.removeItem('isAdmin');
+  localStorage.removeItem('username');
   location.reload();
 }
 
@@ -677,6 +681,7 @@ function init() {
   // 会话过期（401）时回到登录页并提示
   API.onUnauthorized = () => {
     localStorage.removeItem('isAdmin');
+    localStorage.removeItem('username');
     renderNav();
     renderLogin();
     showPage('login');

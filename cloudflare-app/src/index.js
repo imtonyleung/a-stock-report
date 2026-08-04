@@ -125,16 +125,16 @@ export default {
         ).bind(999, email, 'admin-bypass').run();
         const token = generateToken();
         await env.SESSIONS.put(token, '999', { expirationTtl: SESSION_TTL });
-        return json({ token, userId: 999, isAdmin: true }, 200, origin);
+        return json({ token, userId: 999, isAdmin: true, email }, 200, origin);
       }
-      const user = await env.DB.prepare('SELECT id, password_hash FROM users WHERE email = ?').bind(email).first();
+      const user = await env.DB.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').bind(email).first();
       if (!user) return json({ error: '用户名或密码错误' }, 401, origin);
       const [hash, salt] = user.password_hash.split(':');
       const check = await hashPassword(password, salt);
       if (check !== hash) return json({ error: '用户名或密码错误' }, 401, origin);
       const token = generateToken();
       await env.SESSIONS.put(token, String(user.id), { expirationTtl: SESSION_TTL });
-      return json({ token, userId: user.id, isAdmin: false }, 200, origin);
+      return json({ token, userId: user.id, isAdmin: false, email: user.email }, 200, origin);
     }
 
     if (path === '/api/me' && request.method === 'GET') {
