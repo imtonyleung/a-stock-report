@@ -257,15 +257,15 @@ export default {
       return json(list.results || [], 200, origin);
     }
 
-    // 报告历史：详情（校验归属，防止越权读他人报告）
+    // 报告历史：详情（校验归属；超管 userId===999 可看任意用户报告）
     if (path.startsWith('/api/reports/') && request.method === 'GET') {
       const userId = await getUserId(request, env);
       if (!userId) return unauthorized(origin);
       const id = parseInt(path.split('/').pop());
       if (!id) return json({ error: '报告 ID 无效' }, 400, origin);
-      const r = await env.DB.prepare(
-        'SELECT id, code, stock_name, report_json, created_at FROM reports WHERE id = ? AND user_id = ?'
-      ).bind(id, userId).first();
+      const sql = 'SELECT id, code, stock_name, report_json, created_at FROM reports WHERE id = ?'
+        + (userId === 999 ? '' : ' AND user_id = ?');
+      const r = await env.DB.prepare(sql).bind(...(userId === 999 ? [id] : [id, userId])).first();
       if (!r) return json({ error: '报告不存在' }, 404, origin);
       return json(r, 200, origin);
     }
