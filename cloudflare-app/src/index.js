@@ -197,7 +197,8 @@ export default {
       }[active] || '';
       const order = sort === 'reg' ? 'ORDER BY u.id ASC' : 'ORDER BY last_active DESC';
       const base = `FROM users u LEFT JOIN reports r ON r.user_id = u.id GROUP BY u.id ${having}`;
-      const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS c ${base}`).bind(adminUser).first();
+      // count 查询无 ? 占位，不能 bind（adminUser 只在 list 查询的 SELECT CASE 里用）
+      const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS c ${base}`).first();
       const list = await env.DB.prepare(
         `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active,
                 CASE WHEN u.email = ? THEN 1 ELSE 0 END AS is_admin
