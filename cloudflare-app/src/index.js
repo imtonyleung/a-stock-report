@@ -80,8 +80,10 @@ export default {
 
     if (path === '/api/login' && request.method === 'POST') {
       const { email, password } = await request.json();
-      // 超级 admin 临时保持硬编码（等 CF Dashboard 可用后再改环境变量方案）
-      if (email === 'admin@test.com' && password === 'admin123') {
+      // 超级 admin：用户名/密码从环境变量读取（未配置则 admin 登录不可用）
+      const adminUser = env.ADMIN_USERNAME;
+      const adminPass = env.ADMIN_PASSWORD;
+      if (adminUser && adminPass && email === adminUser && password === adminPass) {
         // 保证 admin 行在 D1 里存在（self-healing），避免后续外键约束失败
         await env.DB.prepare(
           'INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)'
