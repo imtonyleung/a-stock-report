@@ -39,7 +39,9 @@ const API = {
   getReport(id) { return this.request('GET', '/api/reports/' + id); },
 
   // 超管
-  adminUsers() { return this.request('GET', '/api/admin/users'); },
+  adminUsers(page, active, sort) {
+    return this.request('GET', '/api/admin/users?page=' + (page || 1) + '&active=' + (active || 'all') + '&sort=' + (sort || 'active'));
+  },
   adminStats(window) { return this.request('GET', '/api/admin/stats?window=' + window); },
   adminHealth() { return this.request('GET', '/api/admin/health'); },
 

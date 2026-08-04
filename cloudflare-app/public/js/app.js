@@ -554,7 +554,23 @@ async function showAdmin() {
   showPage('admin');
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-admin" style="max-width:860px;margin:0 auto">
-      <div class="card"><h2>用户列表</h2><div id="admin-users">加载中...</div></div>
+      <div class="card"><h2>用户列表</h2>
+        <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;font-size:14px">
+          <select onchange="window._usersActive=this.value;window._usersPage=1;loadUsers()" style="padding:6px 10px;border:1px solid #d1d9e6;border-radius:6px">
+            <option value="all">全部用户</option>
+            <option value="24h">最近24小时活跃</option>
+            <option value="7d">最近7天活跃</option>
+            <option value="30d">最近30天活跃</option>
+            <option value="never">从未活跃</option>
+          </select>
+          <select onchange="window._usersSort=this.value;loadUsers()" style="padding:6px 10px;border:1px solid #d1d9e6;border-radius:6px">
+            <option value="active">按最近活跃排序</option>
+            <option value="reg">按注册时间排序</option>
+          </select>
+        </div>
+        <div id="admin-users">加载中...</div>
+        <div id="admin-users-pager" style="margin-top:10px"></div>
+      </div>
       <div class="card"><h2>热门股票统计</h2>
         <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-secondary" onclick="loadStats('24h')">24小时</button>
@@ -574,9 +590,17 @@ async function showAdmin() {
 
 async function loadUsers() {
   const box = document.getElementById('admin-users');
+  const pager = document.getElementById('admin-users-pager');
+  const page = window._usersPage || 1;
+  const active = window._usersActive || 'all';
+  const sort = window._usersSort || 'active';
+  box.innerHTML = '加载中...';
+  if (pager) pager.innerHTML = '';
   try {
-    const list = await API.adminUsers();
-    if (!list || !list.length) { box.innerHTML = '<p style="color:#64748b">暂无用户</p>'; return; }
+    const res = await API.adminUsers(page, active, sort);
+    const list = res.list || [];
+    const total = res.total || 0;
+    if (!list.length) { box.innerHTML = '<p style="color:#64748b">没有符合条件的用户</p>'; return; }
     box.innerHTML = `<table class="md" style="width:100%">
       <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th></tr></thead>
       <tbody>${list.map(u => `<tr>
@@ -585,6 +609,14 @@ async function loadUsers() {
         <td>${u.last_active ? formatBeijingTime(u.last_active) : '从未跑报告'}</td>
       </tr>`).join('')}</tbody>
     </table>`;
+    if (pager) {
+      const pages = Math.max(1, Math.ceil(total / 20));
+      pager.innerHTML = `<div style="display:flex;gap:12px;align-items:center;font-size:14px;flex-wrap:wrap">
+        <button class="btn btn-secondary" ${page <= 1 ? 'disabled' : ''} onclick="window._usersPage=${page - 1};loadUsers()">« 上一页</button>
+        <span style="color:#64748b">第 ${page} / ${pages} 页 · 共 ${total} 个用户</span>
+        <button class="btn btn-secondary" ${page >= pages ? 'disabled' : ''} onclick="window._usersPage=${page + 1};loadUsers()">下一页 »</button>
+      </div>`;
+    }
   } catch (e) {
     box.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
   }

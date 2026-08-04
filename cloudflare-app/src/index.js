@@ -179,18 +179,31 @@ export default {
     }
 
     // ================= 超管 API（userId === 999 判定） =================
-    // 用户列表（只读：用户名/注册时间/最近活跃=最后一次报告时间，isAdmin=邮箱等于env.ADMIN_USERNAME）
+    // 用户列表（只读：用户名/注册时间/最近活跃；支持分页 page + 活跃筛选 active + 排序 sort）
     if (path === '/api/admin/users' && request.method === 'GET') {
       const userId = await getUserId(request, env);
       if (!userId || userId !== 999) return unauthorized(origin);
       const adminUser = env.ADMIN_USERNAME || '';
+      const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
+      const active = url.searchParams.get('active') || 'all';
+      const sort = url.searchParams.get('sort') || 'active';
+      const size = 20;
+      const having = {
+        'all': '',
+        '24h': "HAVING MAX(r.created_at) >= datetime('now', '-24 hours')",
+        '7d': "HAVING MAX(r.created_at) >= datetime('now', '-7 days')",
+        '30d': "HAVING MAX(r.created_at) >= datetime('now', '-30 days')",
+        'never': 'HAVING MAX(r.created_at) IS NULL'
+      }[active] || '';
+      const order = sort === 'reg' ? 'ORDER BY u.id ASC' : 'ORDER BY last_active DESC';
+      const base = `FROM users u LEFT JOIN reports r ON r.user_id = u.id GROUP BY u.id ${having}`;
+      const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS c ${base}`).bind(adminUser).first();
       const list = await env.DB.prepare(
         `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active,
                 CASE WHEN u.email = ? THEN 1 ELSE 0 END AS is_admin
-         FROM users u LEFT JOIN reports r ON r.user_id = u.id
-         GROUP BY u.id ORDER BY u.id`
+         ${base} ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`
       ).bind(adminUser).all();
-      return json(list.results || [], 200, origin);
+      return json({ total: (totalRow && totalRow.c) || 0, list: list.results || [] }, 200, origin);
     }
 
     // 热门股票统计（时间窗口：24h / 7d / 14d / 30d）—— 按"已完成报告"统计（reports 表），半成品/失败尝试不计
