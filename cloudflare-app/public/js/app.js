@@ -375,10 +375,11 @@ function renderReport(data, results) {
   if (!window._viewingHistory) {
     clearTimeout(window._saveTimer);
     window._saveTimer = setTimeout(() => {
+      const sm = window._summaryParse || {};
       API.saveReport({
         code: data.code,
         stock_name: stockName,
-        report_json: JSON.stringify({ data, results })
+        report_json: JSON.stringify({ data, results, summary: sm })
       }).catch(() => {});
     }, 800);
   }
@@ -409,7 +410,7 @@ function parseSummary(text) {
       const m = clean.match(/建议\s*[:：]\s*([^\s|｜，,。]+)/);
       if (m) verdict = strip(m[1]);
       const c = clean.match(/置信度\s*[:：]\s*([^\s|｜，,。]+)/);
-      if (c) conf = strip(c[1]);
+      if (c) conf = strip(c[1]).replace(/%$/, ''); // 去掉 LLM 输出的末尾 %，渲染时统一加
     }
     if (/核心逻辑/.test(clean)) { section = 'logic'; return; }
     if (/核心风险/.test(clean)) { section = 'risks'; return; }
@@ -447,6 +448,9 @@ function parseSummary(text) {
        <ul class="bullet-list">${risks.map(r=>`<li>${r}</li>`).join('')}</ul>`;
   if (document.getElementById('summary-position'))
     document.getElementById('summary-position').textContent = pos.trim();
+
+  // 供自动保存时写入 report_json 顶层（超管热门统计读置信度用）
+  window._summaryParse = { verdict, conf, logic, risks, pos };
 
   // Tab1 综合研判（结构化详看）填充
   const logicHtml = `<h3 style="font-size:14px;margin:14px 0 6px;opacity:0.85">核心逻辑</h3>
@@ -572,11 +576,26 @@ async function showAdmin() {
         <div id="admin-users-pager" class="admin-pager"></div>
       </div>
       <div class="card"><h2>热门股票统计</h2>
-        <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-secondary" onclick="loadStats('24h')">24小时</button>
-          <button class="btn btn-secondary" onclick="loadStats('7d')">7天</button>
-          <button class="btn btn-secondary" onclick="loadStats('14d')">14天</button>
-          <button class="btn btn-secondary" onclick="loadStats('30d')">30天</button>
+        <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-secondary" onclick="window._statsWindow='24h';loadStats()">24小时</button>
+          <button class="btn btn-secondary" onclick="window._statsWindow='7d';loadStats()">7天</button>
+          <button class="btn btn-secondary" onclick="window._statsWindow='14d';loadStats()">14天</button>
+          <button class="btn btn-secondary" onclick="window._statsWindow='30d';loadStats()">30天</button>
+          <select class="admin-select" onchange="window._statsSortBy=this.value;loadStats()">
+            <option value="cnt">按报告数排序</option>
+            <option value="conf">按置信度排序</option>
+            <option value="time">按最后报告时间</option>
+          </select>
+          <select class="admin-select" onchange="window._statsSortDir=this.value;loadStats()">
+            <option value="desc">降序</option>
+            <option value="asc">升序</option>
+          </select>
+          <select class="admin-select" onchange="window._statsMinConf=this.value;loadStats()">
+            <option value="0">置信度不限</option>
+            <option value="50">置信度 ≥ 50%</option>
+            <option value="70">置信度 ≥ 70%</option>
+            <option value="80">置信度 ≥ 80%</option>
+          </select>
         </div>
         <div id="admin-stats" style="color:#64748b;font-size:14px">点击上方时间窗口查看</div>
       </div>
@@ -632,16 +651,22 @@ async function loadUsers() {
   }
 }
 
-async function loadStats(window) {
+async function loadStats() {
   const box = document.getElementById('admin-stats');
   box.innerHTML = '加载中...';
   try {
-    const rows = await API.adminStats(window);
-    if (!rows || !rows.length) { box.innerHTML = '<p style="color:#64748b">该时间窗口内暂无查询记录</p>'; return; }
+    const w = window._statsWindow || '24h';
+    const sortBy = window._statsSortBy || 'cnt';
+    const sortDir = window._statsSortDir || 'desc';
+    const minConf = window._statsMinConf || '0';
+    const rows = await API.adminStats(w, sortBy, sortDir, minConf);
+    if (!rows || !rows.length) { box.innerHTML = '<p style="color:#64748b">该时间窗口内暂无完成报告</p>'; return; }
     box.innerHTML = `<table class="admin-table">
-      <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>报告数</th><th>操作</th></tr></thead>
+      <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>报告数</th><th>置信度</th><th>最后报告时间</th><th>操作</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
+        <td>${r.last_conf !== null && r.last_conf !== undefined ? `<span style="color:${Number(r.last_conf) >= 70 ? '#185fa5' : '#5f5e5a'}">${r.last_conf}%</span>` : '<span class="admin-muted">—</span>'}</td>
+        <td>${r.last_active ? formatBeijingTime(r.last_active) : '<span class="admin-muted">—</span>'}</td>
         <td>${r.last_report_id ? `<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px" onclick="viewReport(${r.last_report_id})">📄 查看最后一份</button>` : '—'}</td>
       </tr>`).join('')}</tbody>
     </table>`;

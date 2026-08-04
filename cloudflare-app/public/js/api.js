@@ -42,7 +42,9 @@ const API = {
   adminUsers(page, active, sort) {
     return this.request('GET', '/api/admin/users?page=' + (page || 1) + '&active=' + (active || 'all') + '&sort=' + (sort || 'active'));
   },
-  adminStats(window) { return this.request('GET', '/api/admin/stats?window=' + window); },
+  adminStats(window, sortBy, sortDir, minConf) {
+    return this.request('GET', '/api/admin/stats?window=' + (window || '24h') + '&sortBy=' + (sortBy || 'cnt') + '&sortDir=' + (sortDir || 'desc') + '&minConf=' + (minConf || 0));
+  },
   adminHealth() { return this.request('GET', '/api/admin/health'); },
 
   isLoggedIn() { return !!this.token; }

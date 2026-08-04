@@ -207,17 +207,39 @@ export default {
       return json({ total: (totalRow && totalRow.c) || 0, list: list.results || [] }, 200, origin);
     }
 
-    // 热门股票统计（时间窗口：24h / 7d / 14d / 30d）—— 按"已完成报告"统计（reports 表），半成品/失败尝试不计
+    // 热门股票统计（时间窗口 active：24h/7d/14d/30d；按"已完成报告"统计 reports 表）
+    // sortBy: cnt(报告数)/conf(置信度)/time(最后报告时间)；sortDir: desc/asc；minConf: 最低置信度过滤(0/50/70/80)
     if (path === '/api/admin/stats' && request.method === 'GET') {
       const userId = await getUserId(request, env);
       if (!userId || userId !== 999) return unauthorized(origin);
       const w = url.searchParams.get('window') || '24h';
       const days = { '24h': '-24 hours', '7d': '-7 days', '14d': '-14 days', '30d': '-30 days' }[w] || '-24 hours';
+      const sortBy = url.searchParams.get('sortBy') || 'cnt';
+      const sortDir = url.searchParams.get('sortDir') === 'asc' ? 'ASC' : 'DESC';
+      const minConf = parseInt(url.searchParams.get('minConf')) || 0;
+      const orderMap = {
+        cnt: 'cnt',
+        conf: 'last_conf',
+        time: 'last_active'
+      };
+      const orderCol = orderMap[sortBy] || 'cnt';
+      // CTE + 窗口函数：每组（股票）按 id DESC 标记最新一条，取 last_report_id/last_conf/last_active
       const rows = await env.DB.prepare(
-        `SELECT code, stock_name, COUNT(*) AS cnt, MAX(id) AS last_report_id
-         FROM reports WHERE created_at >= datetime('now', ?)
-         GROUP BY code, stock_name ORDER BY cnt DESC LIMIT 20`
-      ).bind(days).all();
+        `WITH w AS (
+           SELECT id, code, stock_name, report_json, created_at,
+                  ROW_NUMBER() OVER (PARTITION BY code ORDER BY id DESC) AS rn
+           FROM reports WHERE created_at >= datetime('now', ?)
+         )
+         SELECT code, stock_name, COUNT(*) AS cnt,
+                MAX(CASE WHEN rn = 1 THEN id END) AS last_report_id,
+                MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) AS last_conf,
+                MAX(CASE WHEN rn = 1 THEN created_at END) AS last_active
+         FROM w
+         GROUP BY code, stock_name
+         HAVING MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) IS NULL
+             OR MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) >= ?
+         ORDER BY ${orderCol} ${sortDir} LIMIT 20`
+      ).bind(days, minConf).all();
       return json(rows.results || [], 200, origin);
     }
 
