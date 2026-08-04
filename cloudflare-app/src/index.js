@@ -179,15 +179,17 @@ export default {
     }
 
     // ================= 超管 API（userId === 999 判定） =================
-    // 用户列表（只读：用户名/注册时间/最近活跃=最后一次报告时间）
+    // 用户列表（只读：用户名/注册时间/最近活跃=最后一次报告时间，isAdmin=邮箱等于env.ADMIN_USERNAME）
     if (path === '/api/admin/users' && request.method === 'GET') {
       const userId = await getUserId(request, env);
       if (!userId || userId !== 999) return unauthorized(origin);
+      const adminUser = env.ADMIN_USERNAME || '';
       const list = await env.DB.prepare(
-        `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active
+        `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active,
+                CASE WHEN u.email = ? THEN 1 ELSE 0 END AS is_admin
          FROM users u LEFT JOIN reports r ON r.user_id = u.id
          GROUP BY u.id ORDER BY u.id`
-      ).all();
+      ).bind(adminUser).all();
       return json(list.results || [], 200, origin);
     }
 

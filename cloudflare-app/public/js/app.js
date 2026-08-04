@@ -566,7 +566,7 @@ async function loadUsers() {
     box.innerHTML = `<table class="md" style="width:100%">
       <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th></tr></thead>
       <tbody>${list.map(u => `<tr>
-        <td>${u.email}${u.id === 999 ? ' <span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</td>
+        <td>${u.email}${u.is_admin ? ' <span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</td>
         <td>${(u.created_at || '').slice(0, 16).replace('T', ' ')}</td>
         <td>${u.last_active ? String(u.last_active).slice(0, 16).replace('T', ' ') : '从未跑报告'}</td>
       </tr>`).join('')}</tbody>
