@@ -226,8 +226,10 @@ export default {
       }[active] || '';
       const order = sort === 'reg' ? 'ORDER BY u.id ASC' : 'ORDER BY last_active DESC';
       const base = `FROM users u LEFT JOIN reports r ON r.user_id = u.id GROUP BY u.id ${having}`;
-      // count 查询无 ? 占位，不能 bind（adminUser 只在 list 查询的 SELECT CASE 里用）
-      const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS c ${base}`).first();
+      // count 查询：外层包子查询（COUNT(*) 不能与 GROUP BY 直接混用，否则每组返回 c=1 导致 total 恒为 1）
+      const totalRow = await env.DB.prepare(
+        `SELECT COUNT(*) AS c FROM (SELECT u.id ${base}) t`
+      ).first();
       const list = await env.DB.prepare(
         `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active,
                 CASE WHEN u.email = ? THEN 1 ELSE 0 END AS is_admin
@@ -252,24 +254,30 @@ export default {
         time: 'last_active'
       };
       const orderCol = orderMap[sortBy] || 'cnt';
+      const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
+      const size = 20;
       // CTE + 窗口函数：每组（股票）按 id DESC 标记最新一条，取 last_report_id/last_conf/last_active
-      const rows = await env.DB.prepare(
-        `WITH w AS (
+      const baseSql = `WITH w AS (
            SELECT id, code, stock_name, report_json, created_at,
                   ROW_NUMBER() OVER (PARTITION BY code ORDER BY id DESC) AS rn
            FROM reports WHERE created_at >= datetime('now', ?)
-         )
-         SELECT code, stock_name, COUNT(*) AS cnt,
-                MAX(CASE WHEN rn = 1 THEN id END) AS last_report_id,
-                MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) AS last_conf,
-                MAX(CASE WHEN rn = 1 THEN created_at END) AS last_active
-         FROM w
-         GROUP BY code, stock_name
-         HAVING MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) IS NULL
-             OR MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) >= ?
-         ORDER BY ${orderCol} ${sortDir} LIMIT 20`
+         ),
+         g AS (
+           SELECT code, stock_name, COUNT(*) AS cnt,
+                  MAX(CASE WHEN rn = 1 THEN id END) AS last_report_id,
+                  MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) AS last_conf,
+                  MAX(CASE WHEN rn = 1 THEN created_at END) AS last_active
+           FROM w
+           GROUP BY code, stock_name
+           HAVING MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) IS NULL
+               OR MAX(CASE WHEN rn = 1 THEN CAST(JSON_EXTRACT(report_json, '$.summary.conf') AS INTEGER) END) >= ?
+         )`;
+      const totalRow = await env.DB.prepare(`${baseSql} SELECT COUNT(*) AS c FROM g`).bind(days, minConf).first();
+      const rows = await env.DB.prepare(
+        `${baseSql} SELECT code, stock_name, cnt, last_report_id, last_conf, last_active
+         FROM g ORDER BY ${orderCol} ${sortDir} LIMIT ${size} OFFSET ${(page - 1) * size}`
       ).bind(days, minConf).all();
-      return json(rows.results || [], 200, origin);
+      return json({ total: (totalRow && totalRow.c) || 0, list: rows.results || [] }, 200, origin);
     }
 
     // 数据源健康检查（7 个源 ping 连通性）

@@ -665,6 +665,7 @@ async function showAdmin() {
           </select>
         </div>
         <div id="admin-stats" style="color:#64748b;font-size:14px">点击上方时间窗口查看</div>
+        <div id="admin-stats-pager" class="admin-pager"></div>
       </div>
       <div class="card"><h2>数据源健康</h2>
         <div style="margin:8px 0"><button class="btn btn-primary" onclick="loadHealth()">🔍 检查全部数据源</button></div>
@@ -720,23 +721,37 @@ async function loadUsers() {
 
 async function loadStats() {
   const box = document.getElementById('admin-stats');
+  const pager = document.getElementById('admin-stats-pager');
   box.innerHTML = '加载中...';
+  if (pager) pager.innerHTML = '';
   try {
     const w = window._statsWindow || '24h';
     const sortBy = window._statsSortBy || 'cnt';
     const sortDir = window._statsSortDir || 'desc';
     const minConf = window._statsMinConf || '0';
-    const rows = await API.adminStats(w, sortBy, sortDir, minConf);
+    const page = window._statsPage || 1;
+    const res = await API.adminStats(w, sortBy, sortDir, minConf, page);
+    const rows = res.list || [];
+    const total = res.total || 0;
     if (!rows || !rows.length) { box.innerHTML = '<p style="color:#64748b">该时间窗口内暂无完成报告</p>'; return; }
     box.innerHTML = `<table class="admin-table">
       <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>报告数</th><th>置信度</th><th>最后报告时间</th><th>操作</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
-        <td>${i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
+        <td>${(page - 1) * 20 + i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
         <td>${r.last_conf !== null && r.last_conf !== undefined ? `<span style="color:${Number(r.last_conf) >= 70 ? '#185fa5' : '#5f5e5a'}">${r.last_conf}%</span>` : '<span class="admin-muted">—</span>'}</td>
         <td>${r.last_active ? formatBeijingTime(r.last_active) : '<span class="admin-muted">—</span>'}</td>
         <td>${r.last_report_id ? `<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px" onclick="viewReport(${r.last_report_id})">📄 查看最后一份</button>` : '—'}</td>
       </tr>`).join('')}</tbody>
     </table>`;
+    if (pager) {
+      const pages = Math.max(1, Math.ceil(total / 20));
+      pager.innerHTML = `
+        <span>第 ${page} / ${pages} 页 · 共 ${total} 只股票</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" ${page <= 1 ? 'disabled' : ''} onclick="window._statsPage=${page - 1};loadStats()">« 上一页</button>
+          <button class="btn ${page >= pages ? 'btn-secondary' : 'btn-primary'}" ${page >= pages ? 'disabled' : ''} onclick="window._statsPage=${page + 1};loadStats()">下一页 »</button>
+        </div>`;
+    }
   } catch (e) {
     box.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
   }
