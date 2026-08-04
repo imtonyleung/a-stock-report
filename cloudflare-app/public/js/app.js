@@ -318,10 +318,11 @@ function renderReport(data, results) {
           <div class="md" style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px">${md(results.overview)}</div>
         </div>
       </div>
-      <div id="r-fundamentals" class="tab-content"><div class="card"><div class="md">${md(results.fundamentals)}</div></div></div>
-      <div id="r-market" class="tab-content"><div class="card"><div class="md">${md(results.market)}</div></div></div>
-      <div id="r-news" class="tab-content"><div class="card"><div class="md">${md(results.news)}</div></div></div>
+      <div id="r-fundamentals" class="tab-content"><h2 class="print-only">基本面分析</h2><div class="card"><div class="md">${md(results.fundamentals)}</div></div></div>
+      <div id="r-market" class="tab-content"><h2 class="print-only">市场面分析</h2><div class="card"><div class="md">${md(results.market)}</div></div></div>
+      <div id="r-news" class="tab-content"><h2 class="print-only">媒体面分析</h2><div class="card"><div class="md">${md(results.news)}</div></div></div>
       <div id="r-debate" class="tab-content">
+        <h2 class="print-only">研究决策（含多空辩论）</h2>
         <div class="row">
           <div class="compare-side"><h4>🐂 看多</h4><div class="md">${md(results.bull)}</div></div>
           <div class="compare-side"><h4>🐻 看空</h4><div class="md">${md(results.bear)}</div></div>
@@ -330,6 +331,7 @@ function renderReport(data, results) {
         <div class="card" style="margin-top:12px"><h3>研究决策</h3><div class="md">${md(results.decision)}</div></div>
       </div>
       <div id="r-risk" class="tab-content">
+        <h2 class="print-only">风控</h2>
         ${trap ? `<div class="card"><h3>⚠️ 陷阱信号（UZI 自动检测）</h3>${trap.count
           ? trap.signals.map(s => `<div style="padding:8px 0;border-bottom:1px solid #f1f5f9"><b style="color:${s.level === '高' ? '#dc2626' : '#b45309'}">${s.name}</b> <span style="font-size:12px;color:#92400e;background:#fef3c7;padding:1px 8px;border-radius:10px">${s.level}</span><div style="font-size:13px;color:#475569;margin-top:2px">${s.desc}</div></div>`).join('')
           : '<div style="color:#16a34a;font-size:14px;padding:4px 0">✅ 未命中陷阱信号</div>'}</div>` : ''}
