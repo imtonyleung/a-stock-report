@@ -555,21 +555,21 @@ async function showAdmin() {
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-admin" style="max-width:860px;margin:0 auto">
       <div class="card"><h2>用户列表</h2>
-        <div style="display:flex;gap:8px;margin:8px 0;flex-wrap:wrap;align-items:center;font-size:14px">
-          <select onchange="window._usersActive=this.value;window._usersPage=1;loadUsers()" style="padding:6px 10px;border:1px solid #d1d9e6;border-radius:6px">
-            <option value="all">全部用户</option>
-            <option value="24h">最近24小时活跃</option>
-            <option value="7d">最近7天活跃</option>
-            <option value="30d">最近30天活跃</option>
-            <option value="never">从未活跃</option>
-          </select>
-          <select onchange="window._usersSort=this.value;loadUsers()" style="padding:6px 10px;border:1px solid #d1d9e6;border-radius:6px">
+        <div class="admin-toolbar">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <span class="filter-chip active" onclick="setUserActive('all', this)">全部</span>
+            <span class="filter-chip" onclick="setUserActive('24h', this)">最近24小时</span>
+            <span class="filter-chip" onclick="setUserActive('7d', this)">最近7天</span>
+            <span class="filter-chip" onclick="setUserActive('30d', this)">最近30天</span>
+            <span class="filter-chip" onclick="setUserActive('never', this)">从未活跃</span>
+          </div>
+          <select class="admin-select" onchange="window._usersSort=this.value;loadUsers()">
             <option value="active">按最近活跃排序</option>
             <option value="reg">按注册时间排序</option>
           </select>
         </div>
         <div id="admin-users">加载中...</div>
-        <div id="admin-users-pager" style="margin-top:10px"></div>
+        <div id="admin-users-pager" class="admin-pager"></div>
       </div>
       <div class="card"><h2>热门股票统计</h2>
         <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap">
@@ -588,6 +588,15 @@ async function showAdmin() {
   loadUsers();
 }
 
+// 筛选胶囊点击：更新全局状态 + 高亮 + 重新加载
+function setUserActive(active, el) {
+  window._usersActive = active;
+  window._usersPage = 1;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  if (el) el.classList.add('active');
+  loadUsers();
+}
+
 async function loadUsers() {
   const box = document.getElementById('admin-users');
   const pager = document.getElementById('admin-users-pager');
@@ -600,22 +609,23 @@ async function loadUsers() {
     const res = await API.adminUsers(page, active, sort);
     const list = res.list || [];
     const total = res.total || 0;
-    if (!list.length) { box.innerHTML = '<p style="color:#64748b">没有符合条件的用户</p>'; return; }
-    box.innerHTML = `<table class="md" style="width:100%">
+    if (!list.length) { box.innerHTML = '<p class="admin-muted" style="font-size:14px">没有符合条件的用户</p>'; return; }
+    box.innerHTML = `<table class="admin-table">
       <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th></tr></thead>
       <tbody>${list.map(u => `<tr>
-        <td>${u.email}${u.is_admin ? ' <span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</td>
+        <td>${u.email}${u.is_admin ? ' <span class="admin-badge">超管</span>' : ''}</td>
         <td>${formatBeijingTime(u.created_at)}</td>
-        <td>${u.last_active ? formatBeijingTime(u.last_active) : '从未跑报告'}</td>
+        <td>${u.last_active ? formatBeijingTime(u.last_active) : '<span class="admin-muted">从未跑报告</span>'}</td>
       </tr>`).join('')}</tbody>
     </table>`;
     if (pager) {
       const pages = Math.max(1, Math.ceil(total / 20));
-      pager.innerHTML = `<div style="display:flex;gap:12px;align-items:center;font-size:14px;flex-wrap:wrap">
-        <button class="btn btn-secondary" ${page <= 1 ? 'disabled' : ''} onclick="window._usersPage=${page - 1};loadUsers()">« 上一页</button>
-        <span style="color:#64748b">第 ${page} / ${pages} 页 · 共 ${total} 个用户</span>
-        <button class="btn btn-secondary" ${page >= pages ? 'disabled' : ''} onclick="window._usersPage=${page + 1};loadUsers()">下一页 »</button>
-      </div>`;
+      pager.innerHTML = `
+        <span>第 ${page} / ${pages} 页 · 共 ${total} 个用户</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" ${page <= 1 ? 'disabled' : ''} onclick="window._usersPage=${page - 1};loadUsers()">« 上一页</button>
+          <button class="btn ${page >= pages ? 'btn-secondary' : 'btn-primary'}" ${page >= pages ? 'disabled' : ''} onclick="window._usersPage=${page + 1};loadUsers()">下一页 »</button>
+        </div>`;
     }
   } catch (e) {
     box.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
