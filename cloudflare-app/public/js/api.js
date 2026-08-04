@@ -31,6 +31,7 @@ const API = {
 
   getSettings() { return this.request('GET', '/api/settings'); },
   saveSettings(s) { return this.request('PUT', '/api/settings', s); },
+  fetchModels(baseUrl, apiKey) { return this.request('POST', '/api/llm/models', { base_url: baseUrl, api_key: apiKey }); },
 
   fetchStockData(stockCode) { return this.request('POST', '/api/fetch-data', { stockCode }); },
 

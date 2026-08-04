@@ -482,14 +482,24 @@ async function showSettings() {
       <div class="card"><h2>LLM 配置</h2>
         <div id="settings-error"></div>
         <div id="settings-form">
-          <label>名称</label><input type="text" id="s-name" value="我的模型">
-          <label>API 地址</label><input type="text" id="s-url" placeholder="例如 https://api.deepseek.com/v1（支持任意 OpenAI 兼容接口）">
-          <label>API Key</label><input type="password" id="s-key" placeholder="sk-xxxxx">
-          <label>模型名</label><input type="text" id="s-model" placeholder="例如 deepseek-chat、gpt-4o-mini 等">
+          <label>名称</label><input type="text" id="s-name" value="我的模型" oninput="llmFieldChanged()">
+          <div class="field-hint">自己随便取名，仅用于识别</div>
+          <label>Base URL</label><input type="text" id="s-url" placeholder="https://api.deepseek.com" oninput="llmFieldChanged()">
+          <div class="field-hint">LLM 服务商提供的 API 入口地址（OpenAI 兼容格式）</div>
+          <label>API Key</label><input type="password" id="s-key" placeholder="sk-..." oninput="llmFieldChanged()">
+          <div class="field-hint">在 LLM 服务商官网的 API Keys 页面创建并复制</div>
+          <label>模型名</label>
+          <div style="display:flex;gap:8px">
+            <input type="text" id="s-model" list="model-options" placeholder="点击右侧拉取模型" oninput="llmFieldChanged()" style="flex:1">
+            <datalist id="model-options"></datalist>
+            <button class="btn btn-secondary" onclick="fetchModels()" style="white-space:nowrap">拉取模型</button>
+          </div>
+          <div class="field-hint" id="s-model-hint">点击"拉取模型"自动获取，或按服务商官网填写</div>
           <div class="row">
             <div><button class="btn btn-secondary" onclick="testLLM()" style="width:100%">测试连接</button></div>
             <div><button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button></div>
           </div>
+          <div id="llm-test-status"></div>
         </div>
       </div>
     </div>
@@ -503,8 +513,46 @@ async function showSettings() {
       document.getElementById('s-url').value = active.base_url || '';
       document.getElementById('s-key').value = active.api_key || '';
       document.getElementById('s-model').value = active.model || '';
+      window._llmTestOK = true; // 已有配置视为已通过测试（改字段会重置）
+      const st = document.getElementById('llm-test-status');
+      if (st) st.innerHTML = '<div class="alert alert-success" style="margin-top:10px">✅ 已保存配置（改任意字段后需重新测试）</div>';
     }
   } catch(e) {}
+}
+
+// 字段被修改 → 测试状态失效（必须重新测试才能保存）
+function llmFieldChanged() {
+  window._llmTestOK = false;
+  const st = document.getElementById('llm-test-status');
+  if (st) st.innerHTML = '';
+}
+
+// 拉取模型列表：Worker 代发 /models（Key 不落库、用即弃）
+async function fetchModels() {
+  const errEl = document.getElementById('settings-error');
+  const hint = document.getElementById('s-model-hint');
+  const base = document.getElementById('s-url').value.trim().replace(/\/+$/, '');
+  const key = document.getElementById('s-key').value.trim();
+  if (!base || !key) {
+    errEl.innerHTML = `<div class="alert alert-error">请先填写 Base URL 和 API Key 再拉取模型</div>`;
+    return;
+  }
+  errEl.innerHTML = `<div class="alert alert-info">⏳ 拉取模型列表中...</div>`;
+  try {
+    const d = await API.fetchModels(base, key);
+    if (d && d.models && d.models.length) {
+      const dl = document.getElementById('model-options');
+      dl.innerHTML = d.models.map(m => `<option value="${m}">`).join('');
+      const input = document.getElementById('s-model');
+      if (d.models.length === 1) input.value = d.models[0]; // 单个模型直接填入
+      errEl.innerHTML = `<div class="alert alert-success">✅ 获取到 ${d.models.length} 个模型，点击下拉选择（或手动输入）</div>`;
+      if (hint) hint.textContent = `已获取模型，从下拉选择即可`;
+    } else {
+      errEl.innerHTML = `<div class="alert alert-error">❌ ${(d && d.error) || '未获取到模型'}</div>`;
+    }
+  } catch (e) {
+    errEl.innerHTML = `<div class="alert alert-error">❌ 拉取失败: ${e.message}</div>`;
+  }
 }
 
 // 测试 LLM 连接：浏览器直连用户填的 API，发一个 ping，验证 200
@@ -525,7 +573,20 @@ async function testLLM() {
       body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 5 })
     });
     if (r.ok) {
-      errEl.innerHTML = `<div class="alert alert-success">✅ 连接成功（HTTP ${r.status}）</div>`;
+      // 加强校验：确认模型真的回话了（堵"伪 200"）
+      let replied = false;
+      try {
+        const d = await r.json();
+        replied = !!(d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content !== undefined && d.choices[0].message.content !== null);
+      } catch (e) { replied = false; }
+      if (replied) {
+        window._llmTestOK = true;
+        errEl.innerHTML = `<div class="alert alert-success">✅ 连接成功，模型响应正常</div>`;
+        const st = document.getElementById('llm-test-status');
+        if (st) st.innerHTML = '<div class="alert alert-success" style="margin-top:10px">✅ 已通过测试，可以保存了</div>';
+      } else {
+        errEl.innerHTML = `<div class="alert alert-error">⚠️ 接口返回 200 但无正常模型响应，请检查 Base URL / 模型名</div>`;
+      }
     } else {
       const t = await r.text();
       errEl.innerHTML = `<div class="alert alert-error">❌ 连接失败（HTTP ${r.status}）: ${t.slice(0, 150)}</div>`;
@@ -536,6 +597,12 @@ async function testLLM() {
 }
 
 async function saveSettings() {
+  // 必须测试通过才能保存（防垃圾配置 + 保证配置可用）
+  if (!window._llmTestOK) {
+    document.getElementById('settings-error').innerHTML =
+      `<div class="alert alert-error">请先点击"测试连接"并显示成功后，再保存</div>`;
+    return;
+  }
   try {
     await API.saveSettings({
       label: document.getElementById('s-name').value,

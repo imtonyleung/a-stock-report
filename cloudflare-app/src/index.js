@@ -153,6 +153,35 @@ export default {
       return json(settings.results || [], 200, origin);
     }
 
+    // 拉取模型列表（设置页"拉取模型"按钮）：用表单当前 base_url+key 代发 /models，不落库、用即弃
+    if (path === '/api/llm/models' && request.method === 'POST') {
+      const userId = await getUserId(request, env);
+      if (!userId) return unauthorized(origin);
+      const { base_url, api_key } = await request.json();
+      if (!base_url || !api_key) return json({ error: '请先填写 Base URL 和 API Key' }, 400, origin);
+      const base = String(base_url).trim().replace(/\/+$/, '');
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 8000);
+        const r = await fetch(base + '/models', {
+          method: 'GET',
+          headers: { 'Authorization': 'Bearer ' + String(api_key).trim(), 'Accept': 'application/json' },
+          signal: ctrl.signal
+        });
+        clearTimeout(t);
+        if (r.status === 401 || r.status === 403) return json({ error: 'API Key 无效或权限不足（' + r.status + '）' }, 200, origin);
+        if (!r.ok) return json({ error: '该服务商不支持自动拉取模型列表（HTTP ' + r.status + '），请按官网填写' }, 200, origin);
+        const d = await r.json();
+        const ids = Array.isArray(d && d.data)
+          ? d.data.map(m => m && m.id).filter(Boolean).slice(0, 50)
+          : [];
+        if (!ids.length) return json({ error: '该服务商不支持自动拉取模型列表，请按官网填写' }, 200, origin);
+        return json({ models: ids }, 200, origin);
+      } catch (e) {
+        return json({ error: '无法连接服务商：' + String(e.message).slice(0, 60) }, 200, origin);
+      }
+    }
+
     if (path === '/api/settings' && request.method === 'PUT') {
       const userId = await getUserId(request, env);
       if (!userId) return unauthorized(origin);
