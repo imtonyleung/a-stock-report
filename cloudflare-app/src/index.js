@@ -80,7 +80,7 @@ async function runHealthChecks() {
     checkSource('同花顺涨停', `https://zx.10jqka.com.cn/event/api/getharden/date/${today}/orderby/date/orderway/desc/charset/GBK/`),
     checkSource('新浪资金流', 'https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_qsfx_zjlrqs?page=1&num=1&sort=opendate&asc=0&daima=sz000001'),
     checkSource('北向(hexin)', 'https://data.hexin.cn/market/hsgtApi/method/dayChart/'),
-    checkSource('互动易(irm)', 'https://irm.cninfo.com.cn/newircs/index/queryKeyboardInfo', { Referer: 'https://irm.cninfo.com.cn/' })
+    checkSource('互动易(irm)', 'https://irm.cninfo.com.cn/')
   ]);
 }
 
