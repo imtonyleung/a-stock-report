@@ -638,10 +638,11 @@ async function loadStats(window) {
   try {
     const rows = await API.adminStats(window);
     if (!rows || !rows.length) { box.innerHTML = '<p style="color:#64748b">该时间窗口内暂无查询记录</p>'; return; }
-    box.innerHTML = `<table class="md" style="width:100%">
-      <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>查询次数</th></tr></thead>
+    box.innerHTML = `<table class="admin-table">
+      <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>报告数</th><th>操作</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
         <td>${i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
+        <td>${r.last_report_id ? `<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px" onclick="viewReport(${r.last_report_id})">📄 查看最后一份</button>` : '—'}</td>
       </tr>`).join('')}</tbody>
     </table>`;
   } catch (e) {

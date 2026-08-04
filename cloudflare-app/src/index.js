@@ -214,7 +214,7 @@ export default {
       const w = url.searchParams.get('window') || '24h';
       const days = { '24h': '-24 hours', '7d': '-7 days', '14d': '-14 days', '30d': '-30 days' }[w] || '-24 hours';
       const rows = await env.DB.prepare(
-        `SELECT code, stock_name, COUNT(*) AS cnt
+        `SELECT code, stock_name, COUNT(*) AS cnt, MAX(id) AS last_report_id
          FROM reports WHERE created_at >= datetime('now', ?)
          GROUP BY code, stock_name ORDER BY cnt DESC LIMIT 20`
       ).bind(days).all();
