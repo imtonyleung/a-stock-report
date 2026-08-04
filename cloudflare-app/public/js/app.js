@@ -42,6 +42,10 @@ function renderNav() {
 function renderLogin() {
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-login" style="max-width:400px;margin:40px auto">
+      <div class="brand-mark">
+        <div class="brand-name">观澜阁</div>
+        <div class="brand-tagline">静水流深 · 观澜知势</div>
+      </div>
       <div class="card"><h2>登录</h2>
         <div id="login-error"></div>
         <label>用户名</label><input type="text" id="login-email" placeholder="用户名（任意文本）" maxlength="32">
@@ -84,6 +88,10 @@ async function handleLogin() {
 function renderRegister() {
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-register" style="max-width:400px;margin:40px auto">
+      <div class="brand-mark">
+        <div class="brand-name">观澜阁</div>
+        <div class="brand-tagline">静水流深 · 观澜知势</div>
+      </div>
       <div class="card"><h2>注册</h2>
         <div id="reg-error"></div>
         <label>用户名</label><input type="text" id="reg-email" placeholder="用户名（任意文本）" maxlength="32">
@@ -365,7 +373,7 @@ function renderReport(data, results) {
 
     <div class="data-source">数据来源: 东方财富 · 腾讯财经 · 巨潮资讯网</div>
     <div class="disclaimer">免责声明: 本报告仅供研究参考，不构成投资建议。</div>
-    <div class="print-footer">单股分析报告 · ${stockName} (${data.code}) · 生成于 ${new Date().toLocaleString('zh-CN')} · 数据来源: 东方财富 / 腾讯财经 / 巨潮资讯网</div>
+    <div class="print-footer">观澜阁 · ${stockName} (${data.code}) · 生成于 ${new Date().toLocaleString('zh-CN')} · 数据来源: 东方财富 / 腾讯财经 / 巨潮资讯网</div>
   `;
 
   // 解析综合结论中的结构化字段
