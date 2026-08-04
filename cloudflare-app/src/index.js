@@ -193,7 +193,7 @@ export default {
       return json(list.results || [], 200, origin);
     }
 
-    // 热门股票统计（时间窗口：24h / 7d / 14d / 30d）
+    // 热门股票统计（时间窗口：24h / 7d / 14d / 30d）—— 按"已完成报告"统计（reports 表），半成品/失败尝试不计
     if (path === '/api/admin/stats' && request.method === 'GET') {
       const userId = await getUserId(request, env);
       if (!userId || userId !== 999) return unauthorized(origin);
@@ -201,7 +201,7 @@ export default {
       const days = { '24h': '-24 hours', '7d': '-7 days', '14d': '-14 days', '30d': '-30 days' }[w] || '-24 hours';
       const rows = await env.DB.prepare(
         `SELECT code, stock_name, COUNT(*) AS cnt
-         FROM query_logs WHERE created_at >= datetime('now', ?)
+         FROM reports WHERE created_at >= datetime('now', ?)
          GROUP BY code, stock_name ORDER BY cnt DESC LIMIT 20`
       ).bind(days).all();
       return json(rows.results || [], 200, origin);
