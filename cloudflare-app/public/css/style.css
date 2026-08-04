@@ -165,6 +165,13 @@ th { background: #f8fafc; font-weight: 600; color: #64748b; }
   .summary-verdict { color: #1a56db !important; }
   .tab-content { display: block !important; page-break-before: auto; }
   .tab-content > .card { page-break-inside: avoid; }
+  /* 风控/研究决策的次级分段卡片：允许跨页连续排版（不必每个单开一页） */
+  #r-risk > .card, #r-debate > .card { break-inside: auto; page-break-inside: auto; }
+  /* 次级分段小标题：醒目（蓝色加下划线）+ 标题后必须跟内容 */
+  #r-risk > .card > h3, #r-debate > .card > h3 {
+    break-after: avoid; page-break-after: avoid;
+    font-size: 16px; color: #1a56db; border-bottom: 1px solid #dbe4f0; padding-bottom: 4px;
+  }
   #r-summary, #r-fundamentals, #r-market, #r-news, #r-debate, #r-risk { display: block !important; }
   #r-debate, #r-risk { page-break-before: always; }
   .compare-side { break-inside: avoid; page-break-inside: avoid; }
