@@ -30,3 +30,12 @@ CREATE TABLE IF NOT EXISTS reports (
   FOREIGN KEY (user_id) REFERENCES users(id)
 );
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id);
+
+-- 查询日志：每次分析成功记一条（超管"热门股票统计"用）
+CREATE TABLE IF NOT EXISTS query_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL,
+  stock_name TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_query_logs_created ON query_logs(created_at);

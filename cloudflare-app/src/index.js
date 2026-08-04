@@ -53,6 +53,37 @@ async function getUserId(request, env) {
   return userId ? parseInt(userId) : null;
 }
 
+// 数据源健康检查：单源 ping（6s 超时）
+async function checkSource(name, url, extraHeaders = {}) {
+  const t0 = Date.now();
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0', ...extraHeaders },
+      signal: ctrl.signal
+    });
+    clearTimeout(t);
+    return { name, ok: r.ok, ms: Date.now() - t0, err: r.ok ? '' : 'HTTP ' + r.status };
+  } catch (e) {
+    return { name, ok: false, ms: Date.now() - t0, err: String(e.message).slice(0, 60) };
+  }
+}
+
+// 7 个数据源代表端点
+async function runHealthChecks() {
+  const today = new Date().toISOString().slice(0, 10);
+  return Promise.all([
+    checkSource('腾讯行情', 'https://qt.gtimg.cn/q=sz000001'),
+    checkSource('东财行情(delay)', 'https://push2delay.eastmoney.com/api/qt/stock/get?secid=0.000001&fields=f57,f58'),
+    checkSource('东财数据中心', 'https://datacenter.eastmoney.com/securities/api/data/v1/get?reportName=RPT_F10_FINANCE_MAINFINADATA&columns=ALL&filter=(SECUCODE%3D%22000001.SZ%22)&pageNumber=1&pageSize=1&source=HSF10&client=PC'),
+    checkSource('同花顺涨停', `https://zx.10jqka.com.cn/event/api/getharden/date/${today}/orderby/date/orderway/desc/charset/GBK/`),
+    checkSource('新浪资金流', 'https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/MoneyFlow.ssl_qsfx_zjlrqs?page=1&num=1&sort=opendate&asc=0&daima=sz000001'),
+    checkSource('北向(hexin)', 'https://data.hexin.cn/market/hsgtApi/method/dayChart/'),
+    checkSource('互动易(irm)', 'https://irm.cninfo.com.cn/newircs/index/queryKeyboardInfo', { Referer: 'https://irm.cninfo.com.cn/' })
+  ]);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -69,6 +100,10 @@ export default {
       if (!username || !password) return json({ error: '用户名和密码不能为空' }, 400, origin);
       if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
         return json({ error: '密码至少8位，且需同时包含字母和数字' }, 400, origin);
+      }
+      // 超管名保留：禁止注册与 env.ADMIN_USERNAME 相同的用户名
+      if (env.ADMIN_USERNAME && username === env.ADMIN_USERNAME) {
+        return json({ error: '该用户名已被保留，请换一个' }, 400, origin);
       }
       const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(username).first();
       if (existing) return json({ error: '该用户名已注册' }, 409, origin);
@@ -90,7 +125,7 @@ export default {
         ).bind(999, email, 'admin-bypass').run();
         const token = generateToken();
         await env.SESSIONS.put(token, '999', { expirationTtl: SESSION_TTL });
-        return json({ token, userId: 999 }, 200, origin);
+        return json({ token, userId: 999, isAdmin: true }, 200, origin);
       }
       const user = await env.DB.prepare('SELECT id, password_hash FROM users WHERE email = ?').bind(email).first();
       if (!user) return json({ error: '用户名或密码错误' }, 401, origin);
@@ -99,14 +134,14 @@ export default {
       if (check !== hash) return json({ error: '用户名或密码错误' }, 401, origin);
       const token = generateToken();
       await env.SESSIONS.put(token, String(user.id), { expirationTtl: SESSION_TTL });
-      return json({ token, userId: user.id }, 200, origin);
+      return json({ token, userId: user.id, isAdmin: false }, 200, origin);
     }
 
     if (path === '/api/me' && request.method === 'GET') {
       const userId = await getUserId(request, env);
       if (!userId) return unauthorized(origin);
       const user = await env.DB.prepare('SELECT id, email, created_at FROM users WHERE id = ?').bind(userId).first();
-      return json(user, 200, origin);
+      return json({ ...user, isAdmin: userId === 999 }, 200, origin);
     }
 
     if (path === '/api/settings' && request.method === 'GET') {
@@ -136,7 +171,45 @@ export default {
       const { stockCode } = await request.json();
       if (!stockCode || !/^\d{6}$/.test(stockCode)) return json({ error: '股票代码格式错误（6位数字）' }, 400, origin);
       const data = await fetchAllStockData(stockCode);
+      // 记查询日志（热门股票统计用；失败不影响主流程）
+      const name = (data.quote && data.quote.name) || (data.info && data.info.name) || stockCode;
+      await env.DB.prepare('INSERT INTO query_logs (code, stock_name) VALUES (?, ?)')
+        .bind(stockCode, name).run().catch(() => {});
       return json(data, 200, origin);
+    }
+
+    // ================= 超管 API（userId === 999 判定） =================
+    // 用户列表（只读：用户名/注册时间/最近活跃=最后一次报告时间）
+    if (path === '/api/admin/users' && request.method === 'GET') {
+      const userId = await getUserId(request, env);
+      if (!userId || userId !== 999) return unauthorized(origin);
+      const list = await env.DB.prepare(
+        `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active
+         FROM users u LEFT JOIN reports r ON r.user_id = u.id
+         GROUP BY u.id ORDER BY u.id`
+      ).all();
+      return json(list.results || [], 200, origin);
+    }
+
+    // 热门股票统计（时间窗口：24h / 7d / 14d / 30d）
+    if (path === '/api/admin/stats' && request.method === 'GET') {
+      const userId = await getUserId(request, env);
+      if (!userId || userId !== 999) return unauthorized(origin);
+      const w = url.searchParams.get('window') || '24h';
+      const days = { '24h': '-24 hours', '7d': '-7 days', '14d': '-14 days', '30d': '-30 days' }[w] || '-24 hours';
+      const rows = await env.DB.prepare(
+        `SELECT code, stock_name, COUNT(*) AS cnt
+         FROM query_logs WHERE created_at >= datetime('now', ?)
+         GROUP BY code, stock_name ORDER BY cnt DESC LIMIT 20`
+      ).bind(days).all();
+      return json(rows.results || [], 200, origin);
+    }
+
+    // 数据源健康检查（7 个源 ping 连通性）
+    if (path === '/api/admin/health' && request.method === 'GET') {
+      const userId = await getUserId(request, env);
+      if (!userId || userId !== 999) return unauthorized(origin);
+      return json(await runHealthChecks(), 200, origin);
     }
 
     // 报告历史：保存（每用户 FIFO 仅保留最新 10 条）

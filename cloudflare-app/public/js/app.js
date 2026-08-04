@@ -20,9 +20,11 @@ function showPage(name) {
 function renderNav() {
   const nav = document.getElementById('nav-links');
   if (API.isLoggedIn()) {
+    const isAdmin = localStorage.getItem('isAdmin') === '1';
     nav.innerHTML = `
       <a data-page="analysis" onclick="showAnalysis()">分析</a>
       <a data-page="reports" onclick="showReports()">历史报告</a>
+      ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
       <a data-page="settings" onclick="showSettings()">设置</a>
       <a onclick="tryLogout()">退出</a>
     `;
@@ -54,7 +56,8 @@ async function handleLogin() {
   const email = document.getElementById('login-email').value;
   const pwd = document.getElementById('login-pwd').value;
   try {
-    await API.login(email, pwd);
+    const loginRes = await API.login(email, pwd);
+    localStorage.setItem('isAdmin', loginRes && loginRes.isAdmin ? '1' : '0');
     renderNav();
     // 登录后检查 LLM 设置：未配置则引导先设置（正确的首次使用流程）
     try {
@@ -528,6 +531,82 @@ async function saveSettings() {
   }
 }
 
+// === 管理页（仅超管可见：用户列表只读 + 热门股票统计 + 数据源健康） ===
+async function showAdmin() {
+  if (localStorage.getItem('isAdmin') !== '1') { alert('无权限访问'); return; }
+  showPage('admin');
+  document.getElementById('page-content').innerHTML = `
+    <div class="page" id="page-admin" style="max-width:860px;margin:0 auto">
+      <div class="card"><h2>用户列表</h2><div id="admin-users">加载中...</div></div>
+      <div class="card"><h2>热门股票统计</h2>
+        <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-secondary" onclick="loadStats('24h')">24小时</button>
+          <button class="btn btn-secondary" onclick="loadStats('7d')">7天</button>
+          <button class="btn btn-secondary" onclick="loadStats('14d')">14天</button>
+          <button class="btn btn-secondary" onclick="loadStats('30d')">30天</button>
+        </div>
+        <div id="admin-stats" style="color:#64748b;font-size:14px">点击上方时间窗口查看</div>
+      </div>
+      <div class="card"><h2>数据源健康</h2>
+        <div style="margin:8px 0"><button class="btn btn-primary" onclick="loadHealth()">🔍 检查全部数据源</button></div>
+        <div id="admin-health" style="color:#64748b;font-size:14px">未检查</div>
+      </div>
+    </div>`;
+  loadUsers();
+}
+
+async function loadUsers() {
+  const box = document.getElementById('admin-users');
+  try {
+    const list = await API.adminUsers();
+    if (!list || !list.length) { box.innerHTML = '<p style="color:#64748b">暂无用户</p>'; return; }
+    box.innerHTML = `<table class="md" style="width:100%">
+      <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th></tr></thead>
+      <tbody>${list.map(u => `<tr>
+        <td>${u.email}${u.id === 999 ? ' <span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</td>
+        <td>${(u.created_at || '').slice(0, 16).replace('T', ' ')}</td>
+        <td>${u.last_active ? String(u.last_active).slice(0, 16).replace('T', ' ') : '从未跑报告'}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch (e) {
+    box.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function loadStats(window) {
+  const box = document.getElementById('admin-stats');
+  box.innerHTML = '加载中...';
+  try {
+    const rows = await API.adminStats(window);
+    if (!rows || !rows.length) { box.innerHTML = '<p style="color:#64748b">该时间窗口内暂无查询记录</p>'; return; }
+    box.innerHTML = `<table class="md" style="width:100%">
+      <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>查询次数</th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr>
+        <td>${i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch (e) {
+    box.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
+async function loadHealth() {
+  const box = document.getElementById('admin-health');
+  box.innerHTML = '检查中...（约 5-10 秒）';
+  try {
+    const checks = await API.adminHealth();
+    const allOk = checks.every(c => c.ok);
+    box.innerHTML = `<div style="margin-bottom:8px;font-size:14px">${allOk ? '<b style="color:#16a34a">✅ 全部数据源正常</b>' : '<b style="color:#dc2626">⚠️ 有数据源异常</b>'}</div>` +
+      checks.map(c => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9">
+        <span style="font-size:14px">${c.name}</span>
+        <span style="font-size:13px">${c.ok ? '<b style="color:#16a34a">✅ 正常</b>' : '<b style="color:#dc2626">❌ 失败</b>'} ${c.ms}ms${c.err ? ` <span style="color:#94a3b8">${c.err}</span>` : ''}</span>
+      </div>`).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+  }
+}
+
 function switchTab(id) {
   document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.side-item').forEach(t => t.classList.remove('active'));
@@ -541,6 +620,7 @@ function switchTab(id) {
 function tryLogout() {
   if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再退出'); return; }
   API.logout();
+  localStorage.removeItem('isAdmin');
   location.reload();
 }
 
@@ -596,6 +676,7 @@ async function viewReport(id) {
 function init() {
   // 会话过期（401）时回到登录页并提示
   API.onUnauthorized = () => {
+    localStorage.removeItem('isAdmin');
     renderNav();
     renderLogin();
     showPage('login');

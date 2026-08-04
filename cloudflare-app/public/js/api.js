@@ -38,6 +38,11 @@ const API = {
   listReports() { return this.request('GET', '/api/reports'); },
   getReport(id) { return this.request('GET', '/api/reports/' + id); },
 
+  // 超管
+  adminUsers() { return this.request('GET', '/api/admin/users'); },
+  adminStats(window) { return this.request('GET', '/api/admin/stats?window=' + window); },
+  adminHealth() { return this.request('GET', '/api/admin/health'); },
+
   isLoggedIn() { return !!this.token; }
 };
 
