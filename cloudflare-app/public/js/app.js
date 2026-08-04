@@ -216,6 +216,20 @@ function exportPDF() {
   setTimeout(() => { document.title = oldTitle; }, 2000);
 }
 
+// UTC → 北京时间格式（YYYY-MM-DD HH:MM）—— D1 datetime('now') 默认存 UTC
+function formatBeijingTime(utcStr) {
+  if (!utcStr) return '';
+  const m = String(utcStr).replace('T', ' ').match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})(?::\d{2})?/);
+  if (!m) return String(utcStr).slice(0, 16);
+  let Y = +m[1], Mo = +m[2], D = +m[3], h = +m[4], mi = +m[5];
+  h += 8; // 北京 = UTC + 8
+  if (h >= 24) { h -= 24; D += 1; }
+  const dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (Mo === 2 && ((Y % 4 === 0 && Y % 100 !== 0) || Y % 400 === 0)) dim[1] = 29;
+  if (D > dim[Mo - 1]) { D = 1; Mo += 1; if (Mo > 12) { Mo = 1; Y += 1; } }
+  return Y + '-' + String(Mo).padStart(2, '0') + '-' + String(D).padStart(2, '0') + ' ' + String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+}
+
 // markdown 渲染辅助（marked 已全局引入）
 function md(text) {
   if (!text) return '';
@@ -567,8 +581,8 @@ async function loadUsers() {
       <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th></tr></thead>
       <tbody>${list.map(u => `<tr>
         <td>${u.email}${u.is_admin ? ' <span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</td>
-        <td>${(u.created_at || '').slice(0, 16).replace('T', ' ')}</td>
-        <td>${u.last_active ? String(u.last_active).slice(0, 16).replace('T', ' ') : '从未跑报告'}</td>
+        <td>${formatBeijingTime(u.created_at)}</td>
+        <td>${u.last_active ? formatBeijingTime(u.last_active) : '从未跑报告'}</td>
       </tr>`).join('')}</tbody>
     </table>`;
   } catch (e) {
@@ -647,7 +661,7 @@ async function showReports() {
       <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eef2f7">
         <div>
           <div style="font-weight:600">${r.stock_name} <span style="color:#94a3b8;font-weight:400;font-size:13px">${r.code}</span></div>
-          <div style="font-size:12px;color:#94a3b8">${(r.created_at || '').slice(0, 16).replace('T', ' ')}</div>
+          <div style="font-size:12px;color:#94a3b8">${formatBeijingTime(r.created_at)}</div>
         </div>
         <button class="btn btn-primary" onclick="viewReport(${r.id})">查看</button>
       </div>`).join('');
