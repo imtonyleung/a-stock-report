@@ -15,6 +15,8 @@ function showPage(name) {
   document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
   const link = document.querySelector(`.nav-links a[data-page="${name}"]`);
   if (link) link.classList.add('active');
+  // 登录/注册页隐藏顶部导航（避免品牌/按钮重复），其他页面恢复
+  document.body.classList.toggle('no-nav', name === 'login' || name === 'register');
 }
 
 function renderNav() {
