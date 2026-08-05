@@ -136,7 +136,11 @@ function showAnalysis() {
       <div class="card no-print">
         <h2>单股分析</h2>
         <div class="row">
-          <div><label>股票代码</label><input type="text" id="stock-code" placeholder="例如 300137" maxlength="6"></div>
+          <div style="position:relative">
+            <label>股票代码 / 名称</label>
+            <input type="text" id="stock-code" placeholder="输入 6 位代码，或名称/拼音搜索" oninput="onStockInput(this)" onkeydown="onStockKeydown(event)">
+            <div id="stock-suggest" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #e1e8f0;border-radius:8px;z-index:100;max-height:280px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.08)"></div>
+          </div>
           <div><label>&nbsp;</label>
             <button class="btn btn-primary" id="btn-analyze" onclick="startAnalysis()">开始分析</button>
             <button class="btn btn-secondary" id="btn-export" onclick="exportPDF()" disabled style="margin-left:8px">📄 导出 PDF</button>
@@ -153,6 +157,62 @@ function showAnalysis() {
     </div>
   `;
 }
+
+// === 股票搜索建议（名称/拼音模糊搜索） ===
+let _searchTimer = null, _searchIdx = -1;
+
+function onStockInput(el) {
+  const v = el.value.trim();
+  const box = document.getElementById('stock-suggest');
+  // 纯 6 位数字：直接分析路径，不搜索
+  if (/^\d{6}$/.test(v) || v.length < 2) { box.style.display = 'none'; return; }
+  clearTimeout(_searchTimer);
+  _searchTimer = setTimeout(async () => {
+    try {
+      const res = await API.searchStocks(v);
+      const list = (res && res.list) || [];
+      if (!list.length) { box.style.display = 'none'; return; }
+      _searchIdx = -1;
+      box.innerHTML = list.map((s, i) =>
+        `<div class="suggest-item" data-idx="${i}" data-code="${s.code}" data-name="${s.name}"
+             style="padding:8px 12px;font-size:13px;cursor:pointer;display:flex;justify-content:space-between"
+             onmouseenter="hoverSuggest(${i})" onmousedown="event.preventDefault();pickSuggest(${i})">
+          <span>${s.name}</span><span style="color:#94a3b8">${s.code}</span>
+        </div>`).join('');
+      box.style.display = 'block';
+    } catch (e) { box.style.display = 'none'; }
+  }, 300);
+}
+
+function onStockKeydown(e) {
+  const box = document.getElementById('stock-suggest');
+  if (box.style.display === 'none') return;
+  const items = box.querySelectorAll('.suggest-item');
+  if (!items.length) return;
+  if (e.key === 'ArrowDown') { e.preventDefault(); _searchIdx = Math.min(_searchIdx + 1, items.length - 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); _searchIdx = Math.max(_searchIdx - 1, 0); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (_searchIdx >= 0) { pickSuggest(_searchIdx); return; } }
+  else return;
+  items.forEach((it, i) => {
+    it.style.background = i === _searchIdx ? '#e6f1fb' : '';
+  });
+}
+
+function hoverSuggest(i) { _searchIdx = i; }
+function pickSuggest(i) {
+  const item = document.querySelectorAll('.suggest-item')[i];
+  if (!item) return;
+  document.getElementById('stock-code').value = item.dataset.code;
+  document.getElementById('stock-suggest').style.display = 'none';
+  _searchIdx = -1;
+}
+// 点击页面其他区域关闭下拉
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#stock-suggest') && !e.target.closest('#stock-code')) {
+    const box = document.getElementById('stock-suggest');
+    if (box) box.style.display = 'none';
+  }
+});
 
 async function startAnalysis() {
   const code = document.getElementById('stock-code').value.trim();

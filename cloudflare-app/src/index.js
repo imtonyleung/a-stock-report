@@ -153,6 +153,34 @@ export default {
       return json(settings.results || [], 200, origin);
     }
 
+    // 股票搜索（按名称/拼音/代码模糊搜索）：东财 suggest 接口，过滤只留 A 股
+    if (path === '/api/search' && request.method === 'GET') {
+      const userId = await getUserId(request, env);
+      if (!userId) return unauthorized(origin);
+      const q = (url.searchParams.get('q') || '').trim();
+      if (q.length < 2) return json({ list: [] }, 200, origin);
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 8000);
+        const r = await fetch(
+          'https://searchapi.eastmoney.com/api/suggest/get?input=' + encodeURIComponent(q) +
+          '&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=10',
+          { headers: { 'User-Agent': 'Mozilla/5.0', 'Referer': 'https://www.eastmoney.com/' }, signal: ctrl.signal }
+        );
+        clearTimeout(t);
+        if (!r.ok) return json({ error: '搜索服务暂不可用' }, 200, origin);
+        const d = await r.json();
+        const rows = (d && d.QuotationCodeTable && d.QuotationCodeTable.Data) || [];
+        const list = rows
+          .filter(x => x && x.Classify === 'AStock' && /^\d{6}$/.test(x.Code || '') && /^[沪深京]A$/.test(x.SecurityTypeName || ''))
+          .slice(0, 10)
+          .map(x => ({ code: x.Code, name: x.Name }));
+        return json({ list }, 200, origin);
+      } catch (e) {
+        return json({ error: '搜索服务暂不可用' }, 200, origin);
+      }
+    }
+
     // 拉取模型列表（设置页"拉取模型"按钮）：用表单当前 base_url+key 代发 /models，不落库、用即弃
     if (path === '/api/llm/models' && request.method === 'POST') {
       const userId = await getUserId(request, env);
