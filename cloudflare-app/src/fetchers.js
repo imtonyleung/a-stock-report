@@ -110,7 +110,9 @@ export async function fetchTencentQuote(code) {
     float_mcap_yi: num(vals[44]), mcap_yi: num(vals[45]),
     amplitude_pct: num(vals[43]), vol_ratio: num(vals[49]),
     limit_up: num(vals[47]), limit_down: num(vals[48]),
-    amount_wan: num(vals[37])
+    amount_wan: num(vals[37]),
+    suspended: vals[40] === 'D',
+    volume: num(vals[36])
   };
 }
 
@@ -119,7 +121,7 @@ export async function fetchTencentQuote(code) {
 // ============================================================
 export async function fetchEastmoneyInfo(code) {
   const market = code.startsWith('6') ? 1 : 0;
-  const fields = 'f57,f58,f84,f85,f127,f116,f117,f189,f43';
+  const fields = 'f57,f58,f84,f85,f127,f116,f117,f189,f43,f292';
   const json = await fetchEMPush2(host =>
     `${host}/api/qt/stock/get?fltt=2&invt=2&fields=${fields}&secid=${market}.${code}`
   );
@@ -128,7 +130,8 @@ export async function fetchEastmoneyInfo(code) {
     name: (d.f58 || '').replace(/\s+/g, ''), industry: d.f127 || '',
     total_shares: num(d.f84), float_shares: num(d.f85),
     mcap: num(d.f116), float_mcap: num(d.f117),
-    list_date: str(d.f189), price: num(d.f43)
+    list_date: str(d.f189), price: num(d.f43),
+    suspended: d.f292 === 7
   };
 }
 
@@ -662,6 +665,20 @@ export async function fetchAllStockData(code) {
   ]);
 
   const market = marketOf(code);
+
+  // ===== 大表清洗：字段决策器（多源印证） =====
+  const isValid = (v) => v !== null && v !== undefined && v !== '' && v !== '-';
+  const pickField = (cands) => { for (const c of cands) if (isValid(c)) return c; return null; };
+  const anyField = (cands) => cands.some((c) => c === true);
+  const boardIndustry = (boards || []).find((b) => b && b.name && !/板块|概念/.test(b.name));
+  const cleaned = {
+    name: pickField([info && info.name, quote && quote.name]),
+    price: pickField([quote && quote.price, info && info.price]),
+    mcap: pickField([info && info.mcap, quote && quote.mcap_yi]),
+    industry: pickField([info && info.industry, boardIndustry && boardIndustry.name, industryVal && industryVal.industry]),
+    suspended: anyField([quote && quote.suspended, info && info.suspended])
+  };
+
   return {
     code,
     quote, info, boards, concepts, fund_flow: flow, fund_flow_history: flowHistory,
@@ -672,6 +689,7 @@ export async function fetchAllStockData(code) {
     valuation_percentile: valPct, northbound,
     market_flash: marketFlash, limit_up_board: limitUpBoard,
     profile_url: `https://quote.eastmoney.com/${market.toLowerCase()}${code}.html`,
+    cleaned,
     ts: new Date().toISOString()
   };
 }
