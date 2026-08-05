@@ -425,6 +425,9 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .sc-conf { font-size:13px; opacity:.85; }
 .sc-body { margin-top:14px; font-size:13px; opacity:.9; line-height:1.7; }
 .sc-body b { opacity:1; font-weight:600; }
+.sc-body ul { margin:4px 0 0; padding-left:16px; }
+.sc-body li { margin:3px 0; }
+.sc-body li::marker { color:rgba(255,255,255,.55); }
 .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
 .card { background:#fff; border-radius:12px; border:1px solid #E8ECF1; padding:20px 24px; margin-bottom:16px; }
 .card h3 { font-size:14px; margin:14px 0 8px; color:#2d3748; }
@@ -444,6 +447,8 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .md { line-height:1.8; font-size:14px; }
 .md p { margin:8px 0; }
 .md ul { padding-left:24px; margin:8px 0; }
+.md li { margin:4px 0; }
+.md strong { color:#1a2332; font-weight:600; }
 .md li { margin:4px 0; }
 .md strong { color:#1a2332; font-weight:600; }
 .data-source { text-align:center; font-size:12px; color:#94a3b8; margin-top:20px; }
@@ -527,30 +532,28 @@ function md(t){
   var s = String(t||'')
     .replace(/置信度/g, '信心指数')
     .replace(/🐂|🐻|⚔️/g, '')
-    .replace(/▶\s*/g, '\n- ');
+    .replace(/▶\\s*/g, '\\n- ');
   var esc = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // 简单 markdown 渲染（自包含，不依赖外部库）
   return esc
-    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/^#{1,4}\s+(.+)$/gm, '<strong>$1</strong>')
-    .replace(/(^|\n)- /g, '$1<li>')
-    .replace(/<li>([^\n]*)(?=\n<li>|$)/g, '<ul><li>$1</li></ul>')
-    .replace(/\n/g, '<br>');
+    .replace(/\\*\\*([^*\\n]+)\\*\\*/g, '<strong>$1</strong>')
+    .replace(/^#{1,4}\\s+(.+)$/gm, '<strong>$1</strong>')
+    .replace(/(^|\\n)- /g, '$1<li>')
+    .replace(/<li>([^\\n]*)(?=\\n<li>|$)/g, '<ul><li>$1</li></ul>')
+    .replace(/\\n/g, '<br>');
 }
-function strip(s){return String(s||'').replace(/[*#>~\`]+/g,'').replace(/\s+/g,' ').trim();}
+function strip(s){return String(s||'').replace(/[*#>~\`]+/g,'').replace(/\\s+/g,' ').trim();}
 function parseSummary(text){
   if(!text)return;
   text = String(text).replace(/置信度/g, '信心指数');
-  var lines=text.split('\n').filter(Boolean);
+  var lines=text.split('\\n').filter(Boolean);
   var verdict='',conf='',logic=[],risks=[],posParts=[];
   var section='';
   lines.forEach(function(line){
     var clean=strip(line);
-    var cm = clean.match(/(?:信心指数|置信度|把握度)\s*[:：]?\s*(\d+)\s*%?/);
-    if(cm && !conf){conf=cm[1]+'%';return;}
     if(/仓位|止损|持仓|建议仓位|建议止损/.test(clean)){
       var parts=[];
-      var re=/([^|：:]+?)\s*[:：]\s*([^|]+?)(?=\s*\||\s*$)/g;
+      var re=/([^|：:]+?)\\s*[:：]\\s*([^|]+?)(?=\\s*\\||\\s*$)/g;
       var m;
       while((m=re.exec(clean))!==null){
         var lbl=strip(m[1]).replace(/建议/g,'');
@@ -559,14 +562,17 @@ function parseSummary(text){
         if(/仓位/.test(lbl)) { parts.push(val); } else { parts.push(lbl+':'+val); }
       }
       if(parts.length===0){
-        var vm2=clean.match(/[+\-]?\d+(?:\.\d+)?\s*%?/);
+        var vm2=clean.match(/[+\\-]?\\d+(?:\\.\\d+)?\\s*%?/);
         if(vm2) parts.push(vm2[0]);
       }
       if(parts.length) posParts.push.apply(posParts, parts);
       return;
     }
-    var vm = clean.match(/(?:操作)?建议\s*[:：]\s*([^\n]+)/);
-    if(vm){verdict=vm[1].trim();return;}
+    var vm = clean.match(/(?:操作)?建议\\s*[:：]\\s*([^|\\n]+)/);
+    if(vm && vm[1].trim() && !verdict){ verdict = vm[1].trim(); }
+    var cm = clean.match(/(?:信心指数|置信度|把握度)\\s*[:：]?\\s*(\\d+)\\s*%?/);
+    if(cm && !conf){ conf = cm[1] + '%'; }
+    if(vm || cm) return;
     if(/核心逻辑|主要逻辑/.test(clean)){section='logic';return;}
     if(/核心风险|主要风险/.test(clean)){section='risks';return;}
     if(section==='logic'&&clean)logic.push(clean);
@@ -576,14 +582,15 @@ function parseSummary(text){
   var v=document.getElementById('verdict'),c=document.getElementById('conf');
   if(v){v.textContent=verdict||'--';v.className='sc-verdict '+(verdict.indexOf('买入')>=0?'verdict-buy':verdict.indexOf('卖出')>=0?'verdict-sell':'verdict-hold');}
   if(c)c.textContent='信心指数：'+(conf||'--');
-  var l=document.getElementById('logic'); if(l)l.innerHTML=logic.length?'<b>核心逻辑</b>：'+logic.join('；'):'';
-  var r=document.getElementById('risks'); if(r)r.innerHTML=risks.length?'<b>核心风险</b>：'+risks.join('；'):'';
+  function toList(arr){ return arr.length ? '<ul>'+arr.map(function(x){ return '<li>'+String(x).replace(/^▶\s*/,'')+'</li>'; }).join('')+'</ul>' : ''; }
+  var l=document.getElementById('logic'); if(l)l.innerHTML=logic.length?'<b>核心逻辑</b>'+toList(logic):'';
+  var r=document.getElementById('risks'); if(r)r.innerHTML=risks.length?'<b>核心风险</b>'+toList(risks):'';
   var p=document.getElementById('pos'); if(p) p.innerHTML = pos ? '<b>仓位建议</b>：'+pos : '';
   var tv=document.getElementById('t-verdict'); if(tv)tv.textContent=verdict||'--';
   var tc=document.getElementById('t-conf'); if(tc)tc.textContent=conf||'--';
   var tp=document.getElementById('t-position'); if(tp)tp.textContent=pos||'--';
-  var tl=document.getElementById('t-logic'); if(tl)tl.innerHTML=logic.length?'<b>核心逻辑</b>：'+logic.join('；'):'';
-  var tr=document.getElementById('t-risks'); if(tr)tr.innerHTML=risks.length?'<b>核心风险</b>：'+risks.join('；'):'';
+  var tl=document.getElementById('t-logic'); if(tl)tl.innerHTML=logic.length?'<b>核心逻辑</b>'+toList(logic):'';
+  var tr=document.getElementById('t-risks'); if(tr)tr.innerHTML=risks.length?'<b>核心风险</b>'+toList(risks):'';
 }
 function switchTab(id){
   document.querySelectorAll('.tab-content').forEach(function(e){e.classList.remove('active');});
