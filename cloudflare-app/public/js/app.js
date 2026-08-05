@@ -547,7 +547,7 @@ function parseSummary(text){
   if(!text)return;
   text = String(text).replace(/置信度/g, '信心指数');
   var lines=text.split('\\n').filter(Boolean);
-  var verdict='',conf='',logic=[],risks=[],posParts=[];
+  var verdict='',conf='',logic=[],risks=[],posParts=[],stopLoss='';
   var section='';
   lines.forEach(function(line){
     var clean=strip(line);
@@ -559,13 +559,13 @@ function parseSummary(text){
         var lbl=strip(m[1]).replace(/建议/g,'');
         var val=strip(m[2]);
         if(!val) continue;
-        if(/仓位|止损/.test(lbl)) { parts.push(val); } else { parts.push(lbl+':'+val); }
+        if(/止损/.test(lbl)) { stopLoss = val; } else { parts.push({k:lbl, v:val}); }
       }
       if(parts.length===0){
         var vm2=clean.match(/[+\\-]?\\d+(?:\\.\\d+)?\\s*%?/);
-        if(vm2) parts.push(vm2[0]);
+        if(vm2) parts.push({k:'仓位', v:vm2[0]});
       }
-      if(parts.length) posParts.push.apply(posParts, parts);
+      parts.forEach(function(p){ posParts.push(p); });
       return;
     }
     var vm = clean.match(/(?:操作)?建议\\s*[:：]\\s*([^|\\n]+)/);
@@ -578,17 +578,22 @@ function parseSummary(text){
     if(section==='logic'&&clean)logic.push(clean);
     if(section==='risks'&&clean)risks.push(clean);
   });
-  var pos = posParts.join('|');
+  var posHtml = '';
+  posParts.forEach(function(p, i){
+    posHtml += (i ? '<br>' : '') + '<b>'+p.k+'建议</b>：'+p.v;
+  });
+  if(stopLoss) posHtml += '<br><b>止损建议</b>：'+stopLoss;
+  var posCompact = posParts.map(function(p){return p.v;}).join('|') + (stopLoss ? (posParts.length?'|':'')+stopLoss : '');
   var v=document.getElementById('verdict'),c=document.getElementById('conf');
   if(v){v.textContent=verdict||'--';v.className='sc-verdict '+(verdict.indexOf('买入')>=0?'verdict-buy':verdict.indexOf('卖出')>=0?'verdict-sell':'verdict-hold');}
   if(c)c.textContent='信心指数：'+(conf||'--');
   function toList(arr){ return arr.length ? '<ul>'+arr.map(function(x){ return '<li>'+String(x).replace(/^▶\s*/,'')+'</li>'; }).join('')+'</ul>' : ''; }
   var l=document.getElementById('logic'); if(l)l.innerHTML=logic.length?'<b>核心逻辑</b>'+toList(logic):'';
   var r=document.getElementById('risks'); if(r)r.innerHTML=risks.length?'<b>核心风险</b>'+toList(risks):'';
-  var p=document.getElementById('pos'); if(p) p.innerHTML = pos ? '<b>仓位建议</b>：'+pos : '';
+  var p=document.getElementById('pos'); if(p) p.innerHTML = posHtml;
   var tv=document.getElementById('t-verdict'); if(tv)tv.textContent=verdict||'--';
   var tc=document.getElementById('t-conf'); if(tc)tc.textContent=conf||'--';
-  var tp=document.getElementById('t-position'); if(tp)tp.textContent=pos||'--';
+  var tp=document.getElementById('t-position'); if(tp)tp.textContent=posCompact||'--';
   var tl=document.getElementById('t-logic'); if(tl)tl.innerHTML=logic.length?'<b>核心逻辑</b>'+toList(logic):'';
   var tr=document.getElementById('t-risks'); if(tr)tr.innerHTML=risks.length?'<b>核心风险</b>'+toList(risks):'';
 }
