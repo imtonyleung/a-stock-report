@@ -367,6 +367,26 @@ function md(text) {
   }
 }
 
+// 纯文本解析综合结论（保存历史用，不操作 DOM）
+function parseSummaryText(text) {
+  const out = { verdict: '', conf: '', logic: [], risks: [], pos: '' };
+  if (!text) return out;
+  const strip = s => String(s).replace(/[*#>~`]+/g, '').replace(/\s+/g, ' ').trim();
+  let section = '';
+  String(text).split('\n').filter(Boolean).forEach(line => {
+    const clean = strip(line);
+    if (/仓位|止损|持仓/.test(clean)) { out.pos = clean; return; }
+    if (/建议\s*[:：]/.test(clean) && !/仓位/.test(clean)) { out.verdict = clean.replace(/^.*建议\s*[:：]\s*/, '').trim(); return; }
+    const cm = clean.match(/(?:信心指数|置信度|把握度)\s*[:：]?\s*(\d+)/);
+    if (cm) { out.conf = cm[1] + '%'; return; }
+    if (/核心逻辑|主要逻辑/.test(clean)) { section = 'logic'; return; }
+    if (/核心风险|主要风险/.test(clean)) { section = 'risks'; return; }
+    if (section === 'logic' && clean) out.logic.push(clean);
+    if (section === 'risks' && clean) out.risks.push(clean);
+  });
+  return out;
+}
+
 function openReportWindow(data, results) {
   const q = data.quote || {};
   const info = data.info || {};
