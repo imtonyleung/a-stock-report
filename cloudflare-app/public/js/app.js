@@ -438,7 +438,7 @@ function openReportWindow(data, results) {
   const win = window.open('', '_blank');
   if (!win) { alert('浏览器拦截了新窗口，请允许本网站的弹窗后重试'); return; }
 
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${stockName} (${data.code}) · 观澜阁</title><style>${REPORT_CSS}</style><script src="/js/marked.min.js"><\/script></head><body>
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${stockName} (${data.code}) · 观澜阁</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${REPORT_CSS}</style><script src="/js/marked.min.js"><\/script></head><body>
 <div class="r-wrap">
   <div class="disclaimer-card">⚠️ <b>免责声明</b>：本报告由 AI 基于公开数据自动生成，仅供个人研究参考，<b>不构成任何投资建议</b>。市场有风险，投资需谨慎。报告中的结论可能存在错误或滞后，请独立判断。</div>
   <div class="summary-card">
