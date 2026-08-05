@@ -43,7 +43,7 @@ function renderNav() {
 // === 登录页（品牌区 + 登录/注册同卡切换） ===
 function renderLogin() {
   document.getElementById('page-content').innerHTML = `
-    <div class="page" id="page-login" style="max-width:400px;margin:40px auto">
+    <div class="page" id="page-login" style="max-width:400px;width:100%;margin:0 auto">
       <div class="brand-mark">
         <div class="brand-name">观澜阁</div>
         <div class="brand-tagline">静水流深 · 观澜知势</div>
