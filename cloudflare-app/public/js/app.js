@@ -986,7 +986,7 @@ async function loadStats() {
     box.innerHTML = `<table class="admin-table">
       <thead><tr><th>排名</th><th>代码</th><th>名称</th><th>报告数</th><th>置信度</th><th>最后报告时间</th><th>操作</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr>
-        <td>${(page - 1) * 20 + i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
+        <td>${(page - 1) * 10 + i + 1}</td><td>${r.code}</td><td>${r.stock_name}</td><td>${r.cnt}</td>
         <td>${r.last_conf !== null && r.last_conf !== undefined ? `<span style="color:${Number(r.last_conf) >= 70 ? '#185fa5' : '#5f5e5a'}">${r.last_conf}%</span>` : '<span class="admin-muted">—</span>'}</td>
         <td>${r.last_active ? formatBeijingTime(r.last_active) : '<span class="admin-muted">—</span>'}</td>
         <td>${r.last_report_id ? `<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px" onclick="viewReport(${r.last_report_id})">📄 查看最后一份</button>` : '—'}</td>
