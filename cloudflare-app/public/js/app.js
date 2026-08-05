@@ -26,7 +26,7 @@ function renderNav() {
     const isAdmin = localStorage.getItem('isAdmin') === '1';
     const username = localStorage.getItem('username') || '';
     nav.innerHTML = `
-      <a data-page="analysis" onclick="showAnalysis()">主页</a>
+      ${isAdmin ? '<a data-page="analysis" onclick="showAnalysis()">主页</a>' : ''}
       ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
       <span class="nav-user">👤 ${username}${isAdmin ? '<span class="nav-admin">超管</span>' : ''}</span>
       <a class="nav-logout" onclick="tryLogout()">退出</a>
@@ -857,7 +857,7 @@ async function saveSettings() {
     });
     document.getElementById('settings-error').innerHTML =
       `<div class="alert alert-success">✅ 保存成功，正在进入分析页...</div>`;
-    setTimeout(() => showAnalysis(), 1200);
+    setTimeout(() => { closeSettingsModal(); showAnalysis(); }, 800);
   } catch(e) {
     document.getElementById('settings-error').innerHTML =
       `<div class="alert alert-error">${e.message}</div>`;
