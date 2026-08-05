@@ -528,16 +528,15 @@ function parseSummary(text){
     var clean=strip(line);
     var cm = clean.match(/(?:信心指数|置信度|把握度)\s*[:：]?\s*(\d+)\s*%?/);
     if(cm && !conf){conf=cm[1]+'%';return;}
-    var vm = clean.match(/(?:操作)?建议\s*[:：]\s*([^\n]+)/);
-    if(vm){verdict=vm[1].trim();return;}
-    if(/仓位|止损|持仓|周期|建议仓位|建议止损/.test(clean)){
+    if(/仓位|止损|持仓|建议仓位|建议止损/.test(clean)){
       var parts=[];
       var re=/([^|：:]+?)\s*[:：]\s*([^|]+?)(?=\s*\||\s*$)/g;
       var m;
       while((m=re.exec(clean))!==null){
         var lbl=strip(m[1]).replace(/建议/g,'');
         var val=strip(m[2]);
-        if(val) parts.push(lbl+':'+val);
+        if(!val) continue;
+        if(/仓位/.test(lbl)) { parts.push(val); } else { parts.push(lbl+':'+val); }
       }
       if(parts.length===0){
         var vm2=clean.match(/[+\-]?\d+(?:\.\d+)?\s*%?/);
@@ -546,6 +545,8 @@ function parseSummary(text){
       if(parts.length) posParts.push.apply(posParts, parts);
       return;
     }
+    var vm = clean.match(/(?:操作)?建议\s*[:：]\s*([^\n]+)/);
+    if(vm){verdict=vm[1].trim();return;}
     if(/核心逻辑|主要逻辑/.test(clean)){section='logic';return;}
     if(/核心风险|主要风险/.test(clean)){section='risks';return;}
     if(section==='logic'&&clean)logic.push(clean);
