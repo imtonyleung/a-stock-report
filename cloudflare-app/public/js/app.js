@@ -502,7 +502,11 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
             <div class="metric-card"><div class="metric-label">仓位/止损</div><div class="metric-value" id="t-position" style="font-size:15px">--</div></div>
             ${panel ? `<div class="metric-card"><div class="metric-label">评委多空（${panel.total}位）</div><div class="metric-value" style="font-size:18px">${panel.bull} : ${panel.bear}</div></div>` : ''}
           </div>
-          ${panel ? `<div style="margin-top:10px;font-size:13px;color:#64748b">看多：${panel.detail.filter(x=>x.stance==='看多').map(x=>x.name).join('、')||'无'}　|　看空：${panel.detail.filter(x=>x.stance==='看空').map(x=>x.name).join('、')||'无'}</div>` : ''}
+          ${panel ? `<div style="margin-top:10px;font-size:13px;color:#64748b;line-height:2">
+            <div>看多：${panel.detail.filter(x=>x.stance==='看多').map(x=>x.name).join('、')||'无'}</div>
+            <div>看空：${panel.detail.filter(x=>x.stance==='看空').map(x=>x.name).join('、')||'无'}</div>
+            <div>中性：${panel.detail.filter(x=>x.stance==='中性').map(x=>x.name).join('、')||'无'}</div>
+          </div>` : ''}
           <div class="md" style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px">${md(results.overview)}</div>
         </div>
       </div>
