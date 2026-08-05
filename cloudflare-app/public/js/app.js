@@ -390,6 +390,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .verdict-sell { font-size:24px; font-weight:700; color:#86EFAC; }
 .sc-conf { font-size:13px; opacity:.85; }
 .sc-body { margin-top:14px; font-size:13px; opacity:.9; line-height:1.7; }
+.sc-body b { opacity:1; font-weight:600; }
 .metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
 .card { background:#fff; border-radius:12px; border:1px solid #E8ECF1; padding:20px 24px; margin-bottom:16px; }
 .card h2 { font-size:16px; margin-bottom:14px; color:#1a2332; }
@@ -399,18 +400,23 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .metric-value { font-size:20px; font-weight:600; }
 .metric-compare { font-size:11px; color:#94a3b8; margin-top:2px; }
 .report-layout { display:flex; gap:16px; align-items:flex-start; }
-.report-sidebar { width:150px; flex-shrink:0; background:#fff; border:1px solid #E8ECF1; border-radius:10px; padding:8px; position:sticky; top:16px; }
-.side-item { display:flex; align-items:center; gap:8px; padding:9px 12px; border-radius:8px; font-size:13px; cursor:pointer; color:#4a5568; }
+.report-sidebar { width:170px; flex-shrink:0; background:#fff; border:1px solid #E8ECF1; border-radius:10px; padding:8px; position:sticky; top:16px; }
+.side-item { display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:8px; font-size:15px; cursor:pointer; color:#4a5568; }
+.side-item svg { width:18px; height:18px; flex-shrink:0; }
 .side-item.active { background:#185fa5; color:#fff; }
 .report-content { flex:1; min-width:0; }
 .tab-content { display:none; }
 .tab-content.active { display:block; }
+.row { display:flex; gap:12px; }
+.row > .metric-card { flex:1; }
 .md { line-height:1.8; font-size:14px; }
 .md p { margin:8px 0; }
 .md h1,.md h2,.md h3,.md h4 { margin:14px 0 6px; color:#1a2332; }
-.md ul,.md ol { padding-left:20px; margin:8px 0; }
+.md ul,.md ol { padding-left:24px; margin:8px 0; }
+.md li { margin:4px 0; }
 .md table { border-collapse:collapse; width:100%; margin:8px 0; }
 .md td,.md th { border:1px solid #e2e8f0; padding:6px 10px; font-size:13px; }
+.md strong { color:#1a2332; font-weight:600; }
 .data-source { text-align:center; font-size:12px; color:#94a3b8; margin-top:20px; }
 .row { display:flex; gap:12px; }
 .compare-side { flex:1; }
@@ -432,7 +438,7 @@ function openReportWindow(data, results) {
   const win = window.open('', '_blank');
   if (!win) { alert('浏览器拦截了新窗口，请允许本网站的弹窗后重试'); return; }
 
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${stockName} (${data.code}) · 观澜阁</title><style>${REPORT_CSS}</style></head><body>
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${stockName} (${data.code}) · 观澜阁</title><style>${REPORT_CSS}</style><script src="/js/marked.min.js"><\/script></head><body>
 <div class="r-wrap">
   <div class="disclaimer-card">⚠️ <b>免责声明</b>：本报告由 AI 基于公开数据自动生成，仅供个人研究参考，<b>不构成任何投资建议</b>。市场有风险，投资需谨慎。报告中的结论可能存在错误或滞后，请独立判断。</div>
   <div class="summary-card">
@@ -474,11 +480,8 @@ function openReportWindow(data, results) {
             <div class="metric-card"><div class="metric-label">建议</div><div class="metric-value" id="t-verdict">--</div></div>
             <div class="metric-card"><div class="metric-label">信心指数</div><div class="metric-value" id="t-conf">--</div></div>
             <div class="metric-card"><div class="metric-label">仓位/止损</div><div class="metric-value" id="t-position" style="font-size:15px">--</div></div>
-            ${panel ? `<div class="metric-card"><div class="metric-label">评委多空（${panel.total}位）</div><div class="metric-value" style="font-size:18px">🐂${panel.bull} : ${panel.bear}🐻</div></div>` : ''}
+            ${panel ? `<div class="metric-card"><div class="metric-label">评委多空（${panel.total}位）</div><div class="metric-value" style="font-size:18px">${panel.bull} : ${panel.bear}</div></div>` : ''}
           </div>
-          ${panel ? `<div style="margin-top:8px;font-size:12px;color:#64748b">看多：${panel.detail.filter(x=>x.stance==='看多').map(x=>x.name).join('、')||'无'}　|　看空：${panel.detail.filter(x=>x.stance==='看空').map(x=>x.name).join('、')||'无'}</div>` : ''}
-          <div class="md" id="t-logic"></div>
-          <div class="md" id="t-risks"></div>
           <div class="md" style="margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px">${md(results.overview)}</div>
         </div>
       </div>
@@ -486,15 +489,13 @@ function openReportWindow(data, results) {
       <div id="r-market" class="tab-content"><div class="card"><h3>市场面分析</h3><div class="md">${md(results.market)}</div></div></div>
       <div id="r-news" class="tab-content"><div class="card"><h3>媒体面分析</h3><div class="md">${md(results.news)}</div></div></div>
       <div id="r-debate" class="tab-content">
-        <div class="row">
-          <div class="compare-side"><div class="card"><h3>🐂 看多</h3><div class="md">${md(results.bull)}</div></div></div>
-          <div class="compare-side"><div class="card"><h3>🐻 看空</h3><div class="md">${md(results.bear)}</div></div></div>
-        </div>
-        <div class="card"><h3>⚔️ 看多反驳</h3><div class="md">${md(results.bull_rebuttal)}</div></div>
+        <div class="card"><h3>看多观点</h3><div class="md">${md(results.bull)}</div></div>
+        <div class="card"><h3>看空观点</h3><div class="md">${md(results.bear)}</div></div>
+        <div class="card"><h3>看多反驳</h3><div class="md">${md(results.bull_rebuttal)}</div></div>
         <div class="card"><h3>研究决策</h3><div class="md">${md(results.decision)}</div></div>
       </div>
       <div id="r-risk" class="tab-content">
-        ${trap ? `<div class="card"><h3>⚠️ 陷阱信号（UZI 自动检测）</h3>${trap.count
+        ${trap ? `<div class="card"><h3>陷阱信号</h3>${trap.count
           ? trap.signals.map(s => `<div style="padding:8px 0;border-bottom:1px solid #f1f5f9"><b style="color:${s.level === '高' ? '#dc2626' : '#b45309'}">${s.name}</b> <span style="font-size:12px;color:#92400e;background:#fef3c7;padding:1px 8px;border-radius:10px">${s.level}</span><div style="font-size:13px;color:#475569;margin-top:2px">${s.desc}</div></div>`).join('')
           : '<div style="color:#16a34a;font-size:14px;padding:4px 0">✅ 未命中陷阱信号</div>'}</div>` : ''}
         <div class="card"><h3>风险清单</h3><div class="md">${md(results.risk_list)}</div></div>
@@ -507,31 +508,58 @@ function openReportWindow(data, results) {
   <div class="data-source">数据来源: 东方财富 · 腾讯财经 · 巨潮资讯网</div>
 </div>
 <script>
-function md(t){return t||'';}
+marked.setOptions({breaks:false, gfm:true});
+function md(t){
+  var s = String(t||'')
+    .replace(/置信度/g, '信心指数')
+    .replace(/🐂|🐻|⚔️/g, '')
+    .replace(/▶\s*/g, '\n- ');
+  return marked.parse(s);
+}
 function strip(s){return String(s||'').replace(/[*#>\\\`~]+/g,'').replace(/\\s+/g,' ').trim();}
 function parseSummary(text){
   if(!text)return;
-  var lines=String(text).split('\\n').filter(Boolean);
-  var verdict='',conf='',logic=[],risks=[],pos='',section='';
+  text = String(text).replace(/置信度/g, '信心指数');
+  var lines=text.split('\\n').filter(Boolean);
+  var verdict='',conf='',logic=[],risks=[],posParts=[];
+  var section='';
   lines.forEach(function(line){
     var clean=strip(line);
-    if(/建议\\s*[:：]/.test(clean)){verdict=clean.replace(/^.*建议\\s*[:：]\\s*/,'').trim();return;}
-    if(/信心指数|置信度|把握度\\s*[:：]/.test(clean)){conf=clean.replace(/^.*(信心指数|置信度|把握度)\\s*[:：]\\s*/,'').trim();return;}
-    if(/仓位|止损|持仓\\s*[:：]/.test(clean)){pos=clean;return;}
-    if(/核心逻辑|主要逻辑|逻辑\\s*[:：]/.test(clean)){section='logic';return;}
-    if(/核心风险|主要风险|风险\\s*[:：]/.test(clean)){section='risks';return;}
+    var cm = clean.match(/(?:信心指数|置信度|把握度)\\s*[:：]?\\s*(\\d+)\\s*%?/);
+    if(cm && !conf){conf=cm[1]+'%';return;}
+    var vm = clean.match(/(?:操作)?建议\\s*[:：]\\s*([^\\n]+)/);
+    if(vm){verdict=vm[1].trim();return;}
+    if(/仓位|止损|持仓|周期|建议仓位|建议止损/.test(clean)){
+      var parts=[];
+      var re=/([^|：:]+?)\\s*[:：]\\s*([^|]+?)(?=\\s*\\||\\s*$)/g;
+      var m;
+      while((m=re.exec(clean))!==null){
+        var lbl=strip(m[1]).replace(/建议/g,'');
+        var val=strip(m[2]);
+        if(val) parts.push(lbl+':'+val);
+      }
+      if(parts.length===0){
+        var vm2=clean.match(/[+\\-]?\\d+(?:\\.\\d+)?\\s*%?/);
+        if(vm2) parts.push(vm2[0]);
+      }
+      if(parts.length) posParts.push.apply(posParts, parts);
+      return;
+    }
+    if(/核心逻辑|主要逻辑/.test(clean)){section='logic';return;}
+    if(/核心风险|主要风险/.test(clean)){section='risks';return;}
     if(section==='logic'&&clean)logic.push(clean);
     if(section==='risks'&&clean)risks.push(clean);
   });
+  var pos = posParts.join(' | ');
   var v=document.getElementById('verdict'),c=document.getElementById('conf');
   if(v){v.textContent=verdict||'--';v.className='sc-verdict '+(verdict.indexOf('买入')>=0?'verdict-buy':verdict.indexOf('卖出')>=0?'verdict-sell':'verdict-hold');}
-  if(c)c.textContent='信心指数：'+(conf||'--')+(conf&&!/%$/.test(conf)?'%':'');
+  if(c)c.textContent='信心指数：'+(conf||'--');
   var l=document.getElementById('logic'); if(l)l.innerHTML=logic.length?'<b>核心逻辑</b>：'+logic.join('；'):'';
   var r=document.getElementById('risks'); if(r)r.innerHTML=risks.length?'<b>核心风险</b>：'+risks.join('；'):'';
-  var p=document.getElementById('pos'); if(p&&pos)p.innerHTML=pos;
+  var p=document.getElementById('pos'); if(p) p.innerHTML = pos ? '<b>仓位建议</b>：'+pos : '';
   var tv=document.getElementById('t-verdict'); if(tv)tv.textContent=verdict||'--';
-  var tc=document.getElementById('t-conf'); if(tc)tc.textContent=(conf||'--')+(conf&&!/%$/.test(conf)?'%':'');
-  var tp=document.getElementById('t-position'); if(tp)tp.textContent=pos.replace(/^.*[:：]\\s*/,'')||'--';
+  var tc=document.getElementById('t-conf'); if(tc)tc.textContent=conf||'--';
+  var tp=document.getElementById('t-position'); if(tp)tp.textContent=pos||'--';
   var tl=document.getElementById('t-logic'); if(tl)tl.innerHTML=logic.length?'<b>核心逻辑</b>：'+logic.join('；'):'';
   var tr=document.getElementById('t-risks'); if(tr)tr.innerHTML=risks.length?'<b>核心风险</b>：'+risks.join('；'):'';
 }
