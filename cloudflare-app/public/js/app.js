@@ -390,12 +390,14 @@ function parseSummaryText(text) {
 function openReportWindow(data, results) {
   const q = data.quote || {};
   const info = data.info || {};
-  const stockName = info.name || q.name || data.code || '--';
+  const cl = data.cleaned || {};   // 大表清洗输出（多源印证后的权威值）
+  const stockName = cl.name || info.name || q.name || data.code || '--';
   const summary = results.summary || '';
   const uzi = results.uzi || null;
   const panel = uzi && uzi.investor_panel;
   const trap = uzi && uzi.trap_signals;
   const changePct = parseFloat(q.change_pct) || 0;
+  const suspended = !!cl.suspended;
 
   const win = window.open('', '_blank');
   if (!win) { alert('浏览器拦截了新窗口，请允许本网站的弹窗后重试'); return; }
@@ -412,6 +414,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .sc-code { font-size:14px; opacity:.75; font-weight:400; margin-left:8px; }
 .sc-price { margin-top:14px; display:flex; align-items:baseline; gap:8px; font-size:14px; opacity:.85; }
 .sc-price b { font-size:28px; font-weight:700; }
+.badge-suspend { display:inline-block; background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.45); color:#fff; font-size:12px; padding:1px 10px; border-radius:999px; margin-left:8px; vertical-align:middle; }
 .up { color:#FCA5A5; font-weight:600; font-size:15px; }
 .down { color:#86EFAC; font-weight:600; font-size:15px; }
 .sc-right { display:flex; flex-direction:column; align-items:flex-end; gap:10px; flex-shrink:0; }
@@ -464,8 +467,8 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
   <div class="summary-card">
     <div class="sc-top">
       <div class="sc-left">
-        <div class="sc-name">${stockName}<span class="sc-code">${data.code}${info.industry ? ' · ' + info.industry : ''}</span></div>
-        <div class="sc-price">现价 <b>${q.price || '--'}</b>${(q.change_pct !== null && q.change_pct !== undefined && q.change_pct !== '') ? ` <span class="${changePct >= 0 ? 'up' : 'down'}">${q.change_pct}%</span>` : ''}</div>
+        <div class="sc-name">${stockName}<span class="sc-code">${data.code}${(cl.industry || info.industry) ? ' · ' + (cl.industry || info.industry) : ''}</span>${suspended ? '<span class="badge-suspend">停牌</span>' : ''}</div>
+        <div class="sc-price">现价 <b>${q.price || '--'}</b>${suspended ? '<span class="badge-suspend">停牌</span>' : ((q.change_pct !== null && q.change_pct !== undefined && q.change_pct !== '') ? ` <span class="${changePct >= 0 ? 'up' : 'down'}">${q.change_pct}%</span>` : '')}</div>
       </div>
       <div class="sc-right">
         <div class="sc-brand">观澜阁</div>
