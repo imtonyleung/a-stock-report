@@ -559,7 +559,7 @@ function parseSummary(text){
         var lbl=strip(m[1]).replace(/建议/g,'');
         var val=strip(m[2]);
         if(!val) continue;
-        if(/仓位/.test(lbl)) { parts.push(val); } else { parts.push(lbl+':'+val); }
+        if(/仓位|止损/.test(lbl)) { parts.push(val); } else { parts.push(lbl+':'+val); }
       }
       if(parts.length===0){
         var vm2=clean.match(/[+\\-]?\\d+(?:\\.\\d+)?\\s*%?/);
@@ -578,7 +578,7 @@ function parseSummary(text){
     if(section==='logic'&&clean)logic.push(clean);
     if(section==='risks'&&clean)risks.push(clean);
   });
-  var pos = posParts.join(' | ');
+  var pos = posParts.join('|');
   var v=document.getElementById('verdict'),c=document.getElementById('conf');
   if(v){v.textContent=verdict||'--';v.className='sc-verdict '+(verdict.indexOf('买入')>=0?'verdict-buy':verdict.indexOf('卖出')>=0?'verdict-sell':'verdict-hold');}
   if(c)c.textContent='信心指数：'+(conf||'--');
