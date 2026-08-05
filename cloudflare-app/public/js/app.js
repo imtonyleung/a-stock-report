@@ -457,15 +457,15 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 `;
 
   const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${stockName} (${data.code}) · 观澜阁</title>
-<link rel="icon" type="image/svg+xml" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="%23185fa5"/><text x="16" y="23" text-anchor="middle" fill="white" font-family="serif" font-size="22" font-weight="bold">澜</text></svg>'>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>${REPORT_CSS}</style></head><body>
 <div class="r-wrap">
   <div class="disclaimer-card">⚠️ <b>免责声明</b>：本报告由 AI 基于公开数据自动生成，仅供个人研究参考，<b>不构成任何投资建议</b>。市场有风险，投资需谨慎。报告中的结论可能存在错误或滞后，请独立判断。</div>
   <div class="summary-card">
     <div class="sc-top">
       <div class="sc-left">
-        <div class="sc-name">${stockName}<span class="sc-code">${data.code} · ${info.industry || '--'}</span></div>
-        <div class="sc-price">现价 <b>${q.price || '--'}</b> <span class="${changePct >= 0 ? 'up' : 'down'}">${q.change_pct || '--'}%</span></div>
+        <div class="sc-name">${stockName}<span class="sc-code">${data.code}${info.industry ? ' · ' + info.industry : ''}</span></div>
+        <div class="sc-price">现价 <b>${q.price || '--'}</b>${(q.change_pct !== null && q.change_pct !== undefined && q.change_pct !== '') ? ` <span class="${changePct >= 0 ? 'up' : 'down'}">${q.change_pct}%</span>` : ''}</div>
       </div>
       <div class="sc-right">
         <div class="sc-brand">观澜阁</div>
@@ -560,16 +560,21 @@ function parseSummary(text){
       var parts=[];
       var re=/([^|：:]+?)\\s*[:：]\\s*([^|]+?)(?=\\s*\\||\\s*$)/g;
       var m;
+      var numRe=/^[+\\-]?\\d+(?:\\.\\d+)?\\s*%?$/;
       while((m=re.exec(clean))!==null){
         var lbl=strip(m[1]).replace(/建议/g,'');
         var val=strip(m[2]);
-        if(!val) continue;
+        if(!val || !numRe.test(val)) continue; // 过滤非数字噪音（如 '+1' 加仓评分）
         if(/止损/.test(lbl)) { stopLoss = val; } else { parts.push({k:lbl, v:val}); }
       }
       if(parts.length===0){
         var vm2=clean.match(/[+\\-]?\\d+(?:\\.\\d+)?\\s*%?/);
-        if(vm2) parts.push({k:'仓位', v:vm2[0]});
+        if(vm2 && numRe.test(vm2[0])) parts.push({k:'仓位', v:vm2[0]});
       }
+      // 同 key 后者覆盖前者（防止 LLM 重复字段）
+      var map={};
+      parts.forEach(function(p){ map[p.k]=p.v; });
+      parts=Object.keys(map).map(function(k){return {k:k,v:map[k]};});
       parts.forEach(function(p){ posParts.push(p); });
       return;
     }
