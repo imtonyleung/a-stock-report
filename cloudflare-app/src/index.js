@@ -252,14 +252,14 @@ export default {
         '30d': "HAVING MAX(r.created_at) >= datetime('now', '-30 days')",
         'never': 'HAVING MAX(r.created_at) IS NULL'
       }[active] || '';
-      const order = sort === 'reg' ? 'ORDER BY u.id ASC' : 'ORDER BY last_active DESC';
+      const order = sort === 'reg' ? 'ORDER BY u.id ASC' : sort === 'report' ? 'ORDER BY total_reports DESC' : 'ORDER BY last_active DESC';
       const base = `FROM users u LEFT JOIN reports r ON r.user_id = u.id GROUP BY u.id ${having}`;
       // count 查询：外层包子查询（COUNT(*) 不能与 GROUP BY 直接混用，否则每组返回 c=1 导致 total 恒为 1）
       const totalRow = await env.DB.prepare(
         `SELECT COUNT(*) AS c FROM (SELECT u.id ${base}) t`
       ).first();
       const list = await env.DB.prepare(
-        `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active,
+        `SELECT u.id, u.email, u.created_at, MAX(r.created_at) AS last_active, u.total_reports,
                 CASE WHEN u.email = ? THEN 1 ELSE 0 END AS is_admin
          ${base} ${order} LIMIT ${size} OFFSET ${(page - 1) * size}`
       ).bind(adminUser).all();
@@ -325,6 +325,8 @@ export default {
       await env.DB.prepare(
         'INSERT INTO reports (user_id, code, stock_name, report_json) VALUES (?, ?, ?, ?)'
       ).bind(userId, code, stock_name, report_json).run();
+      // 累计报告计数器 +1（超管用户列表"累计报告数"）
+      await env.DB.prepare('UPDATE users SET total_reports = total_reports + 1 WHERE id = ?').bind(userId).run();
       // FIFO：删除该用户超出最新 10 条的旧记录
       await env.DB.prepare(
         `DELETE FROM reports WHERE user_id = ? AND id NOT IN (

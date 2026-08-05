@@ -705,6 +705,7 @@ async function showAdmin() {
           <select class="admin-select" onchange="window._usersSort=this.value;loadUsers()">
             <option value="active">按最近活跃排序</option>
             <option value="reg">按注册时间排序</option>
+            <option value="report">按报告数排序</option>
           </select>
         </div>
         <div id="admin-users">加载中...</div>
@@ -766,11 +767,12 @@ async function loadUsers() {
     const total = res.total || 0;
     if (!list.length) { box.innerHTML = '<p class="admin-muted" style="font-size:14px">没有符合条件的用户</p>'; return; }
     box.innerHTML = `<table class="admin-table">
-      <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th></tr></thead>
+      <thead><tr><th>用户名</th><th>注册时间</th><th>最近活跃</th><th style="text-align:right">累计报告数</th></tr></thead>
       <tbody>${list.map(u => `<tr>
         <td>${u.email}${u.is_admin ? ' <span class="admin-badge">超管</span>' : ''}</td>
         <td>${formatBeijingTime(u.created_at)}</td>
         <td>${u.last_active ? formatBeijingTime(u.last_active) : '<span class="admin-muted">从未跑报告</span>'}</td>
+        <td style="text-align:right">${u.total_reports || 0}</td>
       </tr>`).join('')}</tbody>
     </table>`;
     if (pager) {
