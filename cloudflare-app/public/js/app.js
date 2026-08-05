@@ -25,37 +25,59 @@ function renderNav() {
     nav.innerHTML = `
       <a data-page="analysis" onclick="showAnalysis()">分析</a>
       <a data-page="reports" onclick="showReports()">历史报告</a>
-      ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
       <a data-page="settings" onclick="showSettings()">设置</a>
-      <span style="color:#64748b;font-size:14px;display:inline-flex;align-items:center">👤 ${username}${isAdmin ? '<span style="color:#1a56db;font-size:12px">(超管)</span>' : ''}</span>
-      <a onclick="tryLogout()">退出</a>
+      ${isAdmin ? '<span class="nav-sep"></span><a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
+      <span class="nav-user">👤 ${username}${isAdmin ? '<span class="nav-admin">超管</span>' : ''}</span>
+      <a class="nav-logout" onclick="tryLogout()">退出</a>
     `;
   } else {
     nav.innerHTML = `
       <a data-page="login" onclick="renderLogin();showPage('login')">登录</a>
-      <a data-page="register" onclick="renderRegister();showPage('register')">注册</a>
+      <a data-page="register" onclick="renderLogin();showPage('login');showReg()">注册</a>
     `;
   }
 }
 
-// === 登录页 ===
+// === 登录页（品牌区 + 登录/注册同卡切换） ===
 function renderLogin() {
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-login" style="max-width:400px;margin:40px auto">
       <div class="brand-mark">
         <div class="brand-name">观澜阁</div>
         <div class="brand-tagline">静水流深 · 观澜知势</div>
+        <div class="brand-badge">「水」· 智能体单股分析报告</div>
       </div>
-      <div class="card"><h2>登录</h2>
-        <div id="login-error"></div>
-        <label>用户名</label><input type="text" id="login-email" placeholder="用户名（任意文本）" maxlength="32">
-        <label>密码</label><input type="password" id="login-pwd" placeholder="密码">
-        <button class="btn btn-primary" onclick="handleLogin()" style="width:100%">登录</button>
-        <p style="margin-top:12px;font-size:13px;color:#64748b;text-align:center">
-          没有账号？<a href="#" onclick="renderRegister();showPage('register')">注册</a></p>
+      <div class="card">
+        <div id="view-login">
+          <h2>登录</h2>
+          <div id="login-error"></div>
+          <label>用户名</label><input type="text" id="login-email" placeholder="用户名（任意文本）" maxlength="32">
+          <label>密码</label><input type="password" id="login-pwd" placeholder="密码">
+          <button class="btn btn-primary" onclick="handleLogin()" style="width:100%">登录</button>
+          <p style="margin-top:12px;font-size:13px;color:#64748b;text-align:center">
+            没有账号？<a href="#" onclick="showReg()">注册</a></p>
+        </div>
+        <div id="view-reg" style="display:none">
+          <h2>注册</h2>
+          <div id="reg-error"></div>
+          <label>用户名</label><input type="text" id="reg-email" placeholder="用户名（任意文本）" maxlength="32">
+          <label>密码</label><input type="password" id="reg-pwd" placeholder="至少8位，含字母和数字">
+          <button class="btn btn-primary" onclick="handleRegister()" style="width:100%">注册</button>
+          <p style="margin-top:12px;font-size:13px;color:#64748b;text-align:center">
+            已有账号？<a href="#" onclick="showLogin()">登录</a></p>
+        </div>
       </div>
     </div>
   `;
+}
+
+function showReg() {
+  document.getElementById('view-login').style.display = 'none';
+  document.getElementById('view-reg').style.display = 'block';
+}
+function showLogin() {
+  document.getElementById('view-reg').style.display = 'none';
+  document.getElementById('view-login').style.display = 'block';
 }
 
 async function handleLogin() {
@@ -84,26 +106,6 @@ async function handleLogin() {
   }
 }
 
-// === 注册页 ===
-function renderRegister() {
-  document.getElementById('page-content').innerHTML = `
-    <div class="page" id="page-register" style="max-width:400px;margin:40px auto">
-      <div class="brand-mark">
-        <div class="brand-name">观澜阁</div>
-        <div class="brand-tagline">静水流深 · 观澜知势</div>
-      </div>
-      <div class="card"><h2>注册</h2>
-        <div id="reg-error"></div>
-        <label>用户名</label><input type="text" id="reg-email" placeholder="用户名（任意文本）" maxlength="32">
-        <label>密码</label><input type="password" id="reg-pwd" placeholder="至少8位，含字母和数字">
-        <button class="btn btn-primary" onclick="handleRegister()" style="width:100%">注册</button>
-        <p style="margin-top:12px;font-size:13px;color:#64748b;text-align:center">
-          已有账号？<a href="#" onclick="renderLogin();showPage('login')">登录</a></p>
-      </div>
-    </div>
-  `;
-}
-
 async function handleRegister() {
   const email = document.getElementById('reg-email').value.trim();
   const pwd = document.getElementById('reg-pwd').value;
@@ -120,7 +122,7 @@ async function handleRegister() {
     await API.register(email, pwd);
     document.getElementById('reg-error').innerHTML =
       `<div class="alert alert-success">注册成功，请登录</div>`;
-    setTimeout(() => { renderLogin(); showPage('login'); }, 1000);
+    setTimeout(() => { showLogin(); }, 1200);
   } catch (e) {
     document.getElementById('reg-error').innerHTML =
       `<div class="alert alert-error">${e.message}</div>`;
