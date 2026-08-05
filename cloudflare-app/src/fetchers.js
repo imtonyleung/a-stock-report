@@ -499,6 +499,23 @@ export async function fetchIndustryValuation(code) {
 }
 
 // ============================================================
+// 15b. 东财 F10 基本资料 — 行业（独立于 f127 的兜底源）
+// f127 对停牌/次新等可能返回 '-'，F10 EM2016 字段稳定（如 "商贸零售-零售-百货"）
+// ============================================================
+export async function fetchF10Industry(code) {
+  const url = 'https://datacenter.eastmoney.com/securities/api/data/v1/get?reportName=RPT_F10_BASIC_ORGINFO&columns=ALL&filter=(SECURITY_CODE%3D%22' + code + '%22)&pageNumber=1&pageSize=1&source=HSF10&client=PC';
+  try {
+    const d = await fetchJSON(url, { Referer: 'https://emweb.securities.eastmoney.com/' });
+    const row = (d && d.result && d.result.data && d.result.data[0]) || null;
+    const em = (row && row.EM2016) || '';
+    // EM2016 形如 "商贸零售-零售-百货"，取一级（首段）
+    return em ? String(em).split('-')[0] : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+// ============================================================
 // 16. 历史估值分位（5 年复权 K 线 × 当前 PE/PB 近似）
 // 源1：东财 push2his kline；源2：腾讯 web.ifzq kline（备用，push2his 在部分网络不可用）
 // ============================================================
@@ -663,6 +680,7 @@ export async function fetchAllStockData(code) {
     fetchMarketFlash().catch(() => []),
     fetchLimitUpBoard().catch(() => [])
   ]);
+  const f10Industry = await fetchF10Industry(code).catch(() => '');
 
   const market = marketOf(code);
 
@@ -675,7 +693,7 @@ export async function fetchAllStockData(code) {
     name: pickField([info && info.name, quote && quote.name]),
     price: pickField([quote && quote.price, info && info.price]),
     mcap: pickField([info && info.mcap, quote && quote.mcap_yi]),
-    industry: pickField([info && info.industry, boardIndustry && boardIndustry.name, industryVal && industryVal.industry]),
+    industry: pickField([info && info.industry, boardIndustry && boardIndustry.name, industryVal && industryVal.industry, f10Industry]),
     suspended: anyField([quote && quote.suspended, info && info.suspended])
   };
 
