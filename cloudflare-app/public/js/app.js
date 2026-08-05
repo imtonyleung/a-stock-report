@@ -53,8 +53,8 @@ function renderLogin() {
         <div id="view-login">
           <h2>登录</h2>
           <div id="login-error"></div>
-          <label>用户名</label><input type="text" id="login-email" placeholder="用户名（任意文本）" maxlength="32">
-          <label>密码</label><input type="password" id="login-pwd" placeholder="密码">
+          <label>用户名</label><input type="text" id="login-email" placeholder="用户名（任意文本）" maxlength="32" autocomplete="username">
+          <label>密码</label><input type="password" id="login-pwd" placeholder="密码" autocomplete="current-password">
           <button class="btn btn-primary" onclick="handleLogin()" style="width:100%">登录</button>
           <p style="margin-top:12px;font-size:13px;color:#64748b;text-align:center">
             没有账号？<a href="#" onclick="showReg()">注册</a></p>
@@ -62,8 +62,8 @@ function renderLogin() {
         <div id="view-reg" style="display:none">
           <h2>注册</h2>
           <div id="reg-error"></div>
-          <label>用户名</label><input type="text" id="reg-email" placeholder="用户名（任意文本）" maxlength="32">
-          <label>密码</label><input type="password" id="reg-pwd" placeholder="至少8位，含字母和数字">
+          <label>用户名</label><input type="text" id="reg-email" placeholder="用户名（任意文本）" maxlength="32" autocomplete="username">
+          <label>密码</label><input type="password" id="reg-pwd" placeholder="至少8位，含字母和数字" autocomplete="new-password">
           <button class="btn btn-primary" onclick="handleRegister()" style="width:100%">注册</button>
           <p style="margin-top:12px;font-size:13px;color:#64748b;text-align:center">
             已有账号？<a href="#" onclick="showLogin()">登录</a></p>
