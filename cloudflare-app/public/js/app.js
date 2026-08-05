@@ -460,12 +460,12 @@ function openReportWindow(data, results) {
   </div>
   <div class="report-layout">
     <div class="report-sidebar">
-      <div class="side-item active" data-tab="r-summary" onclick="switchTab('r-summary')">📋 综合研判</div>
-      <div class="side-item" data-tab="r-fundamentals" onclick="switchTab('r-fundamentals')">📊 基本面</div>
-      <div class="side-item" data-tab="r-market" onclick="switchTab('r-market')">📈 市场面</div>
-      <div class="side-item" data-tab="r-news" onclick="switchTab('r-news')">📰 媒体面</div>
-      <div class="side-item" data-tab="r-debate" onclick="switchTab('r-debate')">⚔️ 研究决策</div>
-      <div class="side-item" data-tab="r-risk" onclick="switchTab('r-risk')">🛡️ 风控</div>
+      <div class="side-item active" data-tab="r-summary" onclick="switchTab('r-summary')">${TAB_ICONS.summary} 综合研判</div>
+      <div class="side-item" data-tab="r-fundamentals" onclick="switchTab('r-fundamentals')">${TAB_ICONS.fundamental} 基本面</div>
+      <div class="side-item" data-tab="r-market" onclick="switchTab('r-market')">${TAB_ICONS.market} 市场面</div>
+      <div class="side-item" data-tab="r-news" onclick="switchTab('r-news')">${TAB_ICONS.news} 媒体面</div>
+      <div class="side-item" data-tab="r-debate" onclick="switchTab('r-debate')">${TAB_ICONS.decision} 研究决策</div>
+      <div class="side-item" data-tab="r-risk" onclick="switchTab('r-risk')">${TAB_ICONS.risk} 风控</div>
     </div>
     <div class="report-content">
       <div id="r-summary" class="tab-content active">
