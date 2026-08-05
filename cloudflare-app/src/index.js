@@ -244,7 +244,7 @@ export default {
       const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
       const active = url.searchParams.get('active') || 'all';
       const sort = url.searchParams.get('sort') || 'active';
-      const size = 20;
+      const size = 10;
       const having = {
         'all': '',
         '24h': "HAVING MAX(r.created_at) >= datetime('now', '-24 hours')",
@@ -283,7 +283,7 @@ export default {
       };
       const orderCol = orderMap[sortBy] || 'cnt';
       const page = Math.max(1, parseInt(url.searchParams.get('page')) || 1);
-      const size = 20;
+      const size = 10;
       // CTE + 窗口函数：每组（股票）按 id DESC 标记最新一条，取 last_report_id/last_conf/last_active
       const baseSql = `WITH w AS (
            SELECT id, code, stock_name, report_json, created_at,

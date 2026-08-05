@@ -26,6 +26,7 @@ function renderNav() {
     const isAdmin = localStorage.getItem('isAdmin') === '1';
     const username = localStorage.getItem('username') || '';
     nav.innerHTML = `
+      <a data-page="analysis" onclick="showAnalysis()">主页</a>
       ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
       <span class="nav-user">👤 ${username}${isAdmin ? '<span class="nav-admin">超管</span>' : ''}</span>
       <a class="nav-logout" onclick="tryLogout()">退出</a>
@@ -844,31 +845,31 @@ async function saveSettings() {
   }
 }
 
-// === 管理页（仅超管可见：用户列表只读 + 热门股票统计 + 数据源健康） ===
+// === 管理页（仅超管可见：用户统计 + 报告统计 + 数据源健康） ===
 async function showAdmin() {
   if (localStorage.getItem('isAdmin') !== '1') { alert('无权限访问'); return; }
   showPage('admin');
   document.getElementById('page-content').innerHTML = `
-    <div class="page" id="page-admin" style="max-width:860px;margin:0 auto">
-      <div class="card"><h2>用户列表</h2>
+    <div class="page" id="page-admin">
+      <div class="card"><h2>用户统计</h2>
         <div class="admin-toolbar">
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             <span class="filter-chip active" onclick="setUserActive('all', this)">全部</span>
             <span class="filter-chip" onclick="setUserActive('24h', this)">最近24小时</span>
             <span class="filter-chip" onclick="setUserActive('7d', this)">最近7天</span>
             <span class="filter-chip" onclick="setUserActive('30d', this)">最近30天</span>
             <span class="filter-chip" onclick="setUserActive('never', this)">从未活跃</span>
+            <select class="admin-select" style="margin-left:4px" onchange="window._usersSort=this.value;loadUsers()">
+              <option value="active">按最近活跃排序</option>
+              <option value="reg">按注册时间排序</option>
+              <option value="report">按报告数排序</option>
+            </select>
           </div>
-          <select class="admin-select" onchange="window._usersSort=this.value;loadUsers()">
-            <option value="active">按最近活跃排序</option>
-            <option value="reg">按注册时间排序</option>
-            <option value="report">按报告数排序</option>
-          </select>
         </div>
         <div id="admin-users">加载中...</div>
         <div id="admin-users-pager" class="admin-pager"></div>
       </div>
-      <div class="card"><h2>热门股票统计</h2>
+      <div class="card"><h2>报告统计</h2>
         <div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="btn btn-secondary" onclick="window._statsWindow='24h';loadStats()">24小时</button>
           <button class="btn btn-secondary" onclick="window._statsWindow='7d';loadStats()">7天</button>
@@ -876,7 +877,7 @@ async function showAdmin() {
           <button class="btn btn-secondary" onclick="window._statsWindow='30d';loadStats()">30天</button>
           <select class="admin-select" onchange="window._statsSortBy=this.value;loadStats()">
             <option value="cnt">按报告数排序</option>
-            <option value="conf">按置信度排序</option>
+            <option value="conf">按信心指数排序</option>
             <option value="time">按最后报告时间</option>
           </select>
           <select class="admin-select" onchange="window._statsSortDir=this.value;loadStats()">
@@ -884,21 +885,23 @@ async function showAdmin() {
             <option value="asc">升序</option>
           </select>
           <select class="admin-select" onchange="window._statsMinConf=this.value;loadStats()">
-            <option value="0">置信度不限</option>
-            <option value="50">置信度 ≥ 50%</option>
-            <option value="70">置信度 ≥ 70%</option>
-            <option value="80">置信度 ≥ 80%</option>
+            <option value="0">信心指数不限</option>
+            <option value="50">信心指数 ≥ 50%</option>
+            <option value="70">信心指数 ≥ 70%</option>
+            <option value="80">信心指数 ≥ 80%</option>
           </select>
         </div>
-        <div id="admin-stats" style="color:#64748b;font-size:14px">点击上方时间窗口查看</div>
+        <div id="admin-stats" style="color:#64748b;font-size:14px">加载中...</div>
         <div id="admin-stats-pager" class="admin-pager"></div>
       </div>
       <div class="card"><h2>数据源健康</h2>
-        <div style="margin:8px 0"><button class="btn btn-primary" onclick="loadHealth()">🔍 检查全部数据源</button></div>
-        <div id="admin-health" style="color:#64748b;font-size:14px">未检查</div>
+        <div style="margin:8px 0"><button class="btn btn-primary" onclick="loadHealth()">再次检查</button></div>
+        <div id="admin-health" style="color:#64748b;font-size:14px">检查中...</div>
       </div>
     </div>`;
   loadUsers();
+  loadStats();
+  loadHealth();
 }
 
 // 筛选胶囊点击：更新全局状态 + 高亮 + 重新加载
@@ -933,7 +936,7 @@ async function loadUsers() {
       </tr>`).join('')}</tbody>
     </table>`;
     if (pager) {
-      const pages = Math.max(1, Math.ceil(total / 20));
+      const pages = Math.max(1, Math.ceil(total / 10));
       pager.innerHTML = `
         <span>第 ${page} / ${pages} 页 · 共 ${total} 个用户</span>
         <div style="display:flex;gap:8px">
@@ -971,7 +974,7 @@ async function loadStats() {
       </tr>`).join('')}</tbody>
     </table>`;
     if (pager) {
-      const pages = Math.max(1, Math.ceil(total / 20));
+      const pages = Math.max(1, Math.ceil(total / 10));
       pager.innerHTML = `
         <span>第 ${page} / ${pages} 页 · 共 ${total} 只股票</span>
         <div style="display:flex;gap:8px">
