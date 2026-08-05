@@ -21,22 +21,28 @@ function showPage(name) {
 
 function renderNav() {
   const nav = document.getElementById('nav-links');
+  const quick = document.getElementById('quick-links');
   if (API.isLoggedIn()) {
     const isAdmin = localStorage.getItem('isAdmin') === '1';
     const username = localStorage.getItem('username') || '';
     nav.innerHTML = `
-      <a data-page="analysis" onclick="showAnalysis()">分析</a>
-      <a data-page="reports" onclick="showReports()">历史报告</a>
-      <a data-page="settings" onclick="showSettings()">设置</a>
-      ${isAdmin ? '<span class="nav-sep"></span><a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
+      ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
       <span class="nav-user">👤 ${username}${isAdmin ? '<span class="nav-admin">超管</span>' : ''}</span>
       <a class="nav-logout" onclick="tryLogout()">退出</a>
     `;
+    // 右上角垂直入口：设置 / 历史报告
+    quick.innerHTML = `
+      <a onclick="showSettingsModal()">⚙ 设置</a>
+      <a onclick="showHistoryModal()">🕘 历史报告</a>
+    `;
+    quick.style.display = 'flex';
   } else {
     nav.innerHTML = `
       <a data-page="login" onclick="renderLogin();showPage('login')">登录</a>
       <a data-page="register" onclick="renderLogin();showPage('login');showReg()">注册</a>
     `;
+    quick.innerHTML = '';
+    quick.style.display = 'none';
   }
 }
 
@@ -95,8 +101,9 @@ async function handleLogin() {
       const settings = await API.getSettings();
       const hasLLM = (settings || []).some(s => s.base_url && s.api_key && s.model);
       if (!hasLLM) {
-        showSettings();
-        document.getElementById('settings-error').innerHTML =
+        await showSettingsModal();
+        const err = document.getElementById('settings-error');
+        if (err) err.innerHTML =
           `<div class="alert alert-info">首次使用，请先配置你的 LLM 连接，配置好才能生成报告</div>`;
         return;
       }
@@ -131,35 +138,40 @@ async function handleRegister() {
   }
 }
 
-// === 分析页 ===
+// === 分析页（谷歌式极简主页） ===
 function showAnalysis() {
   showPage('analysis');
   if (document.getElementById('page-analysis')) return;
   document.getElementById('page-content').innerHTML = `
     <div class="page" id="page-analysis">
-      <div class="card no-print">
-        <h2>单股分析</h2>
-        <div class="row">
-          <div style="position:relative">
-            <label>股票代码 / 名称</label>
-            <input type="text" id="stock-code" placeholder="输入 6 位代码，或名称/拼音搜索" oninput="onStockInput(this)" onkeydown="onStockKeydown(event)">
-            <div id="stock-suggest" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #e1e8f0;border-radius:8px;z-index:100;max-height:280px;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.08)"></div>
+      <div class="home-wrap">
+        <div class="home-brand">
+          <div class="home-name">观澜阁</div>
+          <div class="home-tagline">静水流深 · 观澜知势</div>
+        </div>
+        <div class="home-search-row">
+          <div class="home-search">
+            <input type="text" id="stock-code" placeholder="输入 6 位代码，或股票名称 / 拼音" oninput="onStockInput(this)" onkeydown="onStockKeydown(event)" autocomplete="off">
+            <div id="stock-suggest"></div>
           </div>
-          <div><label>&nbsp;</label>
-            <button class="btn btn-primary" id="btn-analyze" onclick="startAnalysis()">开始分析</button>
-            <button class="btn btn-secondary" id="btn-export" onclick="exportPDF()" disabled style="margin-left:8px">📄 导出 PDF</button>
+          <button class="btn btn-primary" id="btn-analyze" onclick="startAnalysis()">开始分析</button>
+        </div>
+        <div id="home-stage">
+          <div id="stage-badge" class="home-badge">「水」· 智能体单股分析报告</div>
+          <div id="progress-area" class="no-print" style="display:none">
+            <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+            <div class="progress-text" id="progress-text">准备中...</div>
           </div>
         </div>
+        <div id="report-area"></div>
       </div>
-      <div id="progress-area" class="no-print" style="display:none">
-        <div class="card">
-          <div class="progress-text" id="progress-text">准备中...</div>
-          <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
-        </div>
-      </div>
-      <div id="report-area"></div>
     </div>
   `;
+}
+
+// 历史报告弹窗（第二批实现，先占位提示）
+function showHistoryModal() {
+  alert('历史报告功能即将上线，请稍候');
 }
 
 // === 股票搜索建议（名称/拼音模糊搜索） ===
@@ -229,7 +241,11 @@ async function startAnalysis() {
   if (nav) nav.classList.add('locked');
 
   document.getElementById('btn-analyze').disabled = true;
-  document.getElementById('btn-export').disabled = true;
+  const exportBtn0 = document.getElementById('btn-export');
+  if (exportBtn0) exportBtn0.disabled = true;
+  // 徽章让位于进度条
+  const badge = document.getElementById('stage-badge');
+  if (badge) badge.style.display = 'none';
   document.getElementById('progress-area').style.display = 'block';
   document.getElementById('progress-text').textContent = '准备中...';
   document.getElementById('progress-fill').style.width = '0%';
@@ -242,7 +258,7 @@ async function startAnalysis() {
     if (!active) {
       document.getElementById('progress-area').style.display = 'none';
       alert('请先在设置中配置LLM');
-      showSettings();
+      showSettingsModal();
       return;
     }
 
@@ -546,36 +562,40 @@ function parseSummary(text) {
 }
 
 // === 设置页 ===
-async function showSettings() {
+// 设置弹窗（LLM 配置模态框；表单 ID 与逻辑函数共用）
+async function showSettingsModal() {
   if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再设置'); return; }
-  showPage('settings');
-  document.getElementById('page-content').innerHTML = `
-    <div class="page" id="page-settings" style="max-width:500px;margin:0 auto">
-      <div class="card"><h2>LLM 配置</h2>
-        <div id="settings-error"></div>
-        <div id="settings-form">
-          <label>名称</label><input type="text" id="s-name" value="我的模型" oninput="llmFieldChanged()">
-          <div class="field-hint">自己随便取名，仅用于识别</div>
-          <label>Base URL</label><input type="text" id="s-url" placeholder="https://api.deepseek.com" oninput="llmFieldChanged()">
-          <div class="field-hint">LLM 服务商提供的 API 入口地址（OpenAI 兼容格式）</div>
-          <label>API Key</label><input type="password" id="s-key" placeholder="sk-..." oninput="llmFieldChanged()">
-          <div class="field-hint">在 LLM 服务商官网的 API Keys 页面创建并复制</div>
-          <label>模型名</label>
-          <div style="display:flex;gap:8px">
-            <input type="text" id="s-model" list="model-options" placeholder="点击右侧拉取模型" oninput="llmFieldChanged()" style="flex:1">
-            <datalist id="model-options"></datalist>
-            <button class="btn btn-secondary" onclick="fetchModels()" style="white-space:nowrap">拉取模型</button>
-          </div>
-          <div class="field-hint" id="s-model-hint">点击"拉取模型"自动获取，或按服务商官网填写</div>
-          <div class="row">
-            <div><button class="btn btn-secondary" onclick="testLLM()" style="width:100%">测试连接</button></div>
-            <div><button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button></div>
-          </div>
-          <div id="llm-test-status"></div>
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'settings-modal';
+  overlay.innerHTML = `
+    <div class="modal-box" style="max-width:480px">
+      <div class="modal-head"><h2>LLM 配置</h2><span class="modal-close" onclick="closeSettingsModal()">✕</span></div>
+      <div id="settings-error"></div>
+      <div id="settings-form">
+        <label>名称</label><input type="text" id="s-name" value="我的模型" oninput="llmFieldChanged()">
+        <div class="field-hint">自己随便取名，仅用于识别</div>
+        <label>Base URL</label><input type="text" id="s-url" placeholder="https://api.deepseek.com" oninput="llmFieldChanged()">
+        <div class="field-hint">LLM 服务商提供的 API 入口地址（OpenAI 兼容格式）</div>
+        <label>API Key</label><input type="password" id="s-key" placeholder="sk-..." oninput="llmFieldChanged()">
+        <div class="field-hint">在 LLM 服务商官网的 API Keys 页面创建并复制</div>
+        <label>模型名</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="s-model" list="model-options" placeholder="点击右侧拉取模型" oninput="llmFieldChanged()" style="flex:1">
+          <datalist id="model-options"></datalist>
+          <button class="btn btn-secondary" onclick="fetchModels()" style="white-space:nowrap">拉取模型</button>
         </div>
+        <div class="field-hint" id="s-model-hint">点击"拉取模型"自动获取，或按服务商官网填写</div>
+        <div class="row">
+          <div><button class="btn btn-secondary" onclick="testLLM()" style="width:100%">测试连接</button></div>
+          <div><button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button></div>
+        </div>
+        <div id="llm-test-status"></div>
       </div>
     </div>
   `;
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeSettingsModal(); });
+  document.body.appendChild(overlay);
 
   try {
     const settings = await API.getSettings();
@@ -585,11 +605,16 @@ async function showSettings() {
       document.getElementById('s-url').value = active.base_url || '';
       document.getElementById('s-key').value = active.api_key || '';
       document.getElementById('s-model').value = active.model || '';
-      window._llmTestOK = true; // 已有配置视为已通过测试（改字段会重置）
+      window._llmTestOK = true;
       const st = document.getElementById('llm-test-status');
       if (st) st.innerHTML = '<div class="alert alert-success" style="margin-top:10px">✅ 已保存配置（改任意字段后需重新测试）</div>';
     }
   } catch(e) {}
+}
+
+function closeSettingsModal() {
+  const m = document.getElementById('settings-modal');
+  if (m) m.remove();
 }
 
 // 字段被修改 → 测试状态失效（必须重新测试才能保存）
@@ -934,8 +959,10 @@ function init() {
       if (hasLLM) {
         showAnalysis();
       } else {
-        showSettings();
-        document.getElementById('settings-error').innerHTML =
+        showAnalysis();
+        showSettingsModal();
+        const err = document.getElementById('settings-error');
+        if (err) err.innerHTML =
           `<div class="alert alert-info">请先配置你的 LLM 连接，配置好才能生成报告</div>`;
       }
     }).catch(() => showAnalysis());
