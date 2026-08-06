@@ -375,10 +375,13 @@ function parseSummaryText(text) {
   let section = '';
   String(text).split('\n').filter(Boolean).forEach(line => {
     const clean = strip(line);
-    if (/仓位|止损|持仓/.test(clean)) { out.pos = clean; return; }
-    if (/建议\s*[:：]/.test(clean) && !/仓位/.test(clean)) { out.verdict = clean.replace(/^.*建议\s*[:：]\s*/, '').trim(); return; }
+    if (/仓位|止损|持仓|建议仓位|建议止损/.test(clean)) { out.pos = clean; return; }
+    // 同行提取：'建议: 卖出 | 置信度: 78%' 同时解析 verdict 和 conf（不 return 截断）
+    const vm = clean.match(/(?:操作)?建议\s*[:：]\s*([^|\n]+)/);
+    if (vm && vm[1].trim() && !out.verdict) { out.verdict = vm[1].trim(); }
     const cm = clean.match(/(?:信心指数|置信度|把握度)\s*[:：]?\s*(\d+)/);
-    if (cm) { out.conf = cm[1] + '%'; return; }
+    if (cm && !out.conf) { out.conf = cm[1] + '%'; }
+    if (vm || cm) return;
     if (/核心逻辑|主要逻辑/.test(clean)) { section = 'logic'; return; }
     if (/核心风险|主要风险/.test(clean)) { section = 'risks'; return; }
     if (section === 'logic' && clean) out.logic.push(clean);
