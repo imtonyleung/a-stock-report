@@ -455,14 +455,35 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .md li { margin:4px 0; }
 .md strong { color:#1a2332; font-weight:600; }
 .data-source { text-align:center; font-size:12px; color:#94a3b8; margin-top:20px; }
+.print-footer { display:none; }
 @media (max-width: 640px) { body { padding:12px; } .sc-top { flex-direction:column; } .report-layout { flex-direction:column; } .report-sidebar { width:100%; position:static; display:flex; flex-wrap:wrap; gap:4px; } .side-item { padding:8px 12px; font-size:14px; } .metrics { grid-template-columns:repeat(2,1fr); } }
-@media print { body { padding:0; } .report-sidebar { display:none; } .tab-content { display:block !important; } .btn-export { display:none; } .disclaimer-card { border-radius:0; } }
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { padding:0; background:#fff; color:#000; }
+  .r-wrap { max-width:100%; }
+  .disclaimer-card { border-radius:0; background:#fdf6e3 !important; color:#4a4a4a !important; border:1px solid #e5d9a8; }
+  .summary-card { background:#fff !important; color:#000 !important; border:2px solid #185fa5; border-radius:8px; page-break-inside:avoid; }
+  .summary-card .sc-brand, .summary-card .badge-suspend { color:#185fa5 !important; }
+  .summary-card .sc-code, .summary-card .sc-price, .summary-card .sc-body, .summary-card .sc-conf { color:#333 !important; opacity:1; }
+  .up, .down { color:#185fa5 !important; }
+  .btn-export { display:none !important; }
+  .report-sidebar { display:none !important; }
+  .report-content { width:100%; }
+  .tab-content { display:block !important; }
+  .card { page-break-inside:avoid; border:1px solid #ddd; }
+  .card h3 { color:#185fa5; border-bottom:1px solid #dbe4f0; padding-bottom:4px; }
+  .data-source, .disclaimer { color:#555; font-size:10px; }
+  #r-debate, #r-risk { page-break-before:always; }
+  .print-footer { display:block; position:fixed; bottom:0; left:0; right:0; text-align:center; font-size:10px; color:#666; border-top:1px solid #ccc; padding-top:4px; }
+  @page { margin:14mm 12mm 16mm 12mm; }
+}
 `;
 
   const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${stockName} (${data.code}) · 观澜阁</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>${REPORT_CSS}</style></head><body>
 <div class="r-wrap">
+  <div id="pdf-name" data-name="${stockName}" data-code="${data.code}" style="display:none"></div>
   <div class="disclaimer-card">⚠️ <b>免责声明</b>：本报告由 AI 基于公开数据自动生成，仅供个人研究参考，<b>不构成任何投资建议</b>。市场有风险，投资需谨慎。报告中的结论可能存在错误或滞后，请独立判断。</div>
   <div class="summary-card">
     <div class="sc-top">
@@ -472,7 +493,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
       </div>
       <div class="sc-right">
         <div class="sc-brand">观澜阁</div>
-        <button class="btn-export" onclick="window.print()">导出 PDF</button>
+        <button class="btn-export" onclick="exportReportPDF()">导出 PDF</button>
       </div>
     </div>
     <div class="sc-verdict" id="verdict"></div>
@@ -534,8 +555,20 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
     </div>
   </div>
   <div class="data-source">数据来源: 东方财富 · 腾讯财经 · 巨潮资讯网</div>
+  <div class="print-footer">观澜阁 · ${stockName} (${data.code}) · 生成于 ${new Date().toLocaleString('zh-CN')} · 数据来源: 东方财富 / 腾讯财经 / 巨潮资讯网</div>
 </div>
 <script>
+function exportReportPDF(){
+  // 设置 document.title → Chrome 另存为 PDF 的默认文件名 = YYYYMMDD_股票名(代码)_分析报告
+  var oldTitle = document.title;
+  var name = document.getElementById('pdf-name') ? document.getElementById('pdf-name').getAttribute('data-name') : '';
+  var code = document.getElementById('pdf-name') ? document.getElementById('pdf-name').getAttribute('data-code') : '';
+  var d = new Date();
+  var date = '' + d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+  document.title = date + '_' + (name || '报告') + (code ? '(' + code + ')' : '') + '_分析报告';
+  window.print();
+  setTimeout(function(){ document.title = oldTitle; }, 2000);
+}
 function md(t){
   var s = String(t||'')
     .replace(/置信度/g, '信心指数')
@@ -1096,9 +1129,14 @@ async function showReports() {
 
 // 查看历史报告：用保存的 data+results 重新渲染（支持导出 PDF，不重复保存）
 async function viewReport(id) {
-  showPage('reports');
-  document.getElementById('page-content').innerHTML =
-    '<div class="page" style="max-width:640px;margin:40px auto"><div class="card"><h3>加载报告...</h3></div></div>';
+  // 记录来源：管理页"查看最后一份"调用 → 打开新窗口后恢复管理页，避免残留"加载报告..."占位
+  const fromAdmin = !!document.getElementById('page-admin');
+  if (fromAdmin) { showPage('admin'); }
+  else {
+    showPage('reports');
+    document.getElementById('page-content').innerHTML =
+      '<div class="page" style="max-width:640px;margin:40px auto"><div class="card"><h3>加载报告...</h3></div></div>';
+  }
   try {
     const r = await API.getReport(id);
     const saved = JSON.parse(r.report_json);
@@ -1106,10 +1144,17 @@ async function viewReport(id) {
     window._viewingHistory = true;
     openReportWindow(saved.data, saved.results);
     window._viewingHistory = false;
+    // 来自管理页：恢复管理页渲染（重新加载三卡片数据）
+    if (fromAdmin) { showAdmin(); }
   } catch (e) {
     window._viewingHistory = false;
-    document.getElementById('page-content').innerHTML =
-      `<div class="page" style="max-width:640px;margin:40px auto"><div class="alert alert-error">${e.message}</div></div>`;
+    if (fromAdmin) {
+      alert('打开报告失败：' + e.message);
+      showAdmin();
+    } else {
+      document.getElementById('page-content').innerHTML =
+        `<div class="page" style="max-width:640px;margin:40px auto"><div class="alert alert-error">${e.message}</div></div>`;
+    }
   }
 }
 
