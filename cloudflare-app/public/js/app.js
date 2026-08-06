@@ -467,7 +467,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
   <div class="summary-card">
     <div class="sc-top">
       <div class="sc-left">
-        <div class="sc-name">${stockName}<span class="sc-code">${data.code}${(cl.industry || info.industry) ? ' · ' + (cl.industry || info.industry) : ''}</span>${suspended ? '<span class="badge-suspend">停牌</span>' : ''}</div>
+        <div class="sc-name">${stockName}<span class="sc-code" id="sc-industry">${data.code}${(cl.industry || info.industry) ? ' · ' + (cl.industry || info.industry) : ''}</span>${suspended ? '<span class="badge-suspend">停牌</span>' : ''}</div>
         <div class="sc-price">现价 <b>${q.price || '--'}</b>${suspended ? '<span class="badge-suspend">停牌</span>' : ((q.change_pct !== null && q.change_pct !== undefined && q.change_pct !== '') ? ` <span class="${changePct >= 0 ? 'up' : 'down'}">${q.change_pct}%</span>` : '')}</div>
       </div>
       <div class="sc-right">
@@ -621,6 +621,23 @@ parseSummary(${JSON.stringify(summary)});
 
   win.document.write(html);
   win.document.close();
+
+  // 前端行业兜底：Worker 的 cleaned.industry 为空（如停牌股 f127='-'、CF 出口抓 F10 失败）时，
+  // 浏览器端直接抓东财 F10（CORS * 放行）补上行业——多源印证的最后一环
+  if (!cl.industry && !info.industry) {
+    const indEl = win.document.getElementById('sc-industry');
+    if (indEl) {
+      fetch('https://datacenter.eastmoney.com/securities/api/data/v1/get?reportName=RPT_F10_BASIC_ORGINFO&columns=ALL&filter=(SECURITY_CODE%3D%22' + data.code + '%22)&pageNumber=1&pageSize=1&source=HSF10&client=PC')
+        .then(r => r.json())
+        .then(d => {
+          const row = (d && d.result && d.result.data && d.result.data[0]) || null;
+          const em = (row && row.EM2016) || '';
+          const ind = em ? String(em).split('-')[0] : '';
+          if (ind) indEl.textContent = data.code + ' · ' + ind;
+        })
+        .catch(() => {});
+    }
+  }
 
   // 自动保存到历史（仅新分析保存，历史回看不重复保存）
   if (!window._viewingHistory) {
