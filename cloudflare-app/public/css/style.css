@@ -85,7 +85,7 @@ body.no-nav #page-content { min-height: 100vh; display: flex; flex-direction: co
 .admin-muted { color: #94a3b8; }
 .admin-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: #64748b; }
 /* 管理页：860px 居中 + 移动端适配 */
-#page-admin { max-width: 860px; margin: 0 auto; }
+#page-admin { max-width: 1100px; margin: 0 auto; }
 @media (max-width: 768px) { #page-admin { padding: 0 8px; } }
 @media (max-width: 640px) { .admin-table { font-size: 12px; } .admin-table th, .admin-table td { padding: 6px 8px; } }
 /* 设置页字段提示（灰字注释） */
