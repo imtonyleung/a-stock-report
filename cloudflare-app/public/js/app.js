@@ -47,6 +47,14 @@ function renderNav() {
   }
 }
 
+// Enter 提交登录/注册（对齐金鳞池：密码框回车触发对应操作；事件委托避免 SPA 重复渲染重复绑定）
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Enter') return;
+  const t = e.target;
+  if (t && t.id === 'login-pwd') { e.preventDefault(); handleLogin(); }
+  else if (t && t.id === 'reg-pwd') { e.preventDefault(); handleRegister(); }
+});
+
 // === 登录页（品牌区 + 登录/注册同卡切换） ===
 function renderLogin() {
   document.getElementById('page-content').innerHTML = `
