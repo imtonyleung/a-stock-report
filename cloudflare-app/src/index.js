@@ -216,11 +216,38 @@ export default {
     if (path === '/api/settings' && request.method === 'PUT') {
       const userId = await getUserId(request, env);
       if (!userId) return unauthorized(origin);
-      const { label, base_url, api_key, model } = await request.json();
+      const { id, label, base_url, api_key, model } = await request.json();
+      const sid = id ? parseInt(id, 10) : null;
+      const sLabel = String(label || '我的模型').slice(0, 50);
+      const sUrl = String(base_url || '').trim();
+      const sKey = String(api_key || '').trim();
+      const sModel = String(model || '').trim();
+      if (!sUrl || !sModel) return json({ error: 'Base URL 和模型名不能为空' }, 400, origin);
+      if (!sKey && !sid) return json({ error: 'API Key 不能为空' }, 400, origin);
+      // 更新时 Key 留空 = 保留原值（对齐金鳞池）
+      let finalKey = sKey;
+      if (sid && !sKey) {
+        const old = await env.DB.prepare('SELECT api_key FROM llm_settings WHERE id = ? AND user_id = ?').bind(sid, userId).first();
+        if (!old) return json({ error: '配置不存在' }, 400, origin);
+        finalKey = old.api_key;
+      }
       await env.DB.prepare('UPDATE llm_settings SET is_active = 0 WHERE user_id = ?').bind(userId).run();
-      await env.DB.prepare(
-        'INSERT INTO llm_settings (user_id, label, base_url, api_key, model, is_active) VALUES (?, ?, ?, ?, ?, 1)'
-      ).bind(userId, label || '我的模型', base_url, api_key, model).run();
+      if (sid) {
+        await env.DB.prepare('UPDATE llm_settings SET label=?, base_url=?, api_key=?, model=?, is_active=1 WHERE id=? AND user_id=?')
+          .bind(sLabel, sUrl, finalKey, sModel, sid, userId).run();
+      } else {
+        await env.DB.prepare('INSERT INTO llm_settings (user_id, label, base_url, api_key, model, is_active) VALUES (?, ?, ?, ?, ?, 1)')
+          .bind(userId, sLabel, sUrl, finalKey, sModel).run();
+      }
+      return json({ ok: true }, 200, origin);
+    }
+
+    // 删除一条 LLM 配置（对齐金鳞池 DELETE /api/llm/settings/:id）
+    if (path.startsWith('/api/settings/') && request.method === 'DELETE') {
+      const userId = await getUserId(request, env);
+      if (!userId) return unauthorized(origin);
+      const sid = parseInt(path.split('/').pop(), 10);
+      await env.DB.prepare('DELETE FROM llm_settings WHERE id = ? AND user_id = ?').bind(sid, userId).run();
       return json({ ok: true }, 200, origin);
     }
 

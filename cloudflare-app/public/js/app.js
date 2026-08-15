@@ -778,10 +778,12 @@ function parseSummary(text) {
 }
 
 // === 设置页 ===
-// 设置弹窗（LLM 配置模态框；表单 ID 与逻辑函数共用）
 // 设置弹窗：普通模式可关闭；强制模式（required）隐藏 ×、点遮罩不关，保存成功后才 onSuccess
+// 对齐金鳞池 llm-modal：已存配置列表（使用中/备用标签、编辑/删除）、setMsg 单行变色文字（蓝色系）
 let _settingsRequired = false;
 let _settingsOnSuccess = null;
+let _settingsList = [];      // 已保存的配置列表
+let _settingsEditing = null; // 正在编辑的配置（含 id）或 null（新增）
 
 async function showSettingsModal(opts) {
   const required = !!(opts && opts.required);
@@ -789,52 +791,97 @@ async function showSettingsModal(opts) {
   if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再设置'); return; }
   _settingsRequired = required;
   _settingsOnSuccess = onSuccess;
+  _settingsEditing = null;
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.id = 'settings-modal';
   overlay.innerHTML = `
-    <div class="modal-box" style="max-width:480px">
-      <div class="modal-head"><h2>LLM 配置</h2>${required ? '' : '<span class="modal-close" onclick="closeSettingsModal()">✕</span>'}</div>
-      <div id="settings-error"></div>
+    <div class="modal-box" style="max-width:520px">
+      <div class="modal-head">
+        <h2>配置 LLM 连接</h2>
+        ${required ? '' : '<span class="modal-close" onclick="closeSettingsModal()">✕</span>'}
+      </div>
+      <div id="settings-sub" style="font-size:13px;color:#64748b;margin-bottom:14px">${required ? '<span style="color:#a32d2d">系统要求：必须完成 LLM 配置并通过测试，才能使用系统（报告生成依赖它）</span>' : '配置后即可生成报告。可保存多套，随时切换。'}</div>
+      <div id="settings-list" style="margin-bottom:14px"></div>
+      <div id="settings-error" style="font-size:13px;min-height:18px;margin-bottom:8px"></div>
       <div id="settings-form">
-        <label>名称</label><input type="text" id="s-name" value="我的模型" oninput="llmFieldChanged()">
-        <div class="field-hint">自己随便取名，仅用于识别</div>
-        <label>Base URL</label><input type="text" id="s-url" placeholder="https://api.deepseek.com" oninput="llmFieldChanged()">
-        <div class="field-hint">LLM 服务商提供的 API 入口地址（OpenAI 兼容格式）</div>
-        <label>API Key</label><input type="password" id="s-key" placeholder="sk-..." oninput="llmFieldChanged()">
-        <div class="field-hint">在 LLM 服务商官网的 API Keys 页面创建并复制</div>
-        <label>模型名</label>
-        <div style="display:flex;gap:8px">
-          <input type="text" id="s-model" list="model-options" placeholder="点击右侧拉取模型" oninput="llmFieldChanged()" style="flex:1">
+        <label style="display:block;font-size:13px;color:#475569;margin-bottom:4px">Base URL</label>
+        <input type="text" id="s-url" placeholder="https://api.deepseek.com" oninput="llmFieldChanged()" style="width:100%;padding:8px 10px;border:1px solid #d1d9e6;border-radius:8px;box-sizing:border-box;font-size:14px;margin-bottom:10px">
+        <label style="display:block;font-size:13px;color:#475569;margin-bottom:4px">API Key</label>
+        <input type="password" id="s-key" placeholder="sk-..." autocomplete="new-password" oninput="llmFieldChanged()" style="width:100%;padding:8px 10px;border:1px solid #d1d9e6;border-radius:8px;box-sizing:border-box;font-size:14px;margin-bottom:10px">
+        <label style="display:block;font-size:13px;color:#475569;margin-bottom:4px">模型</label>
+        <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">
+          <input type="text" id="s-model" list="model-options" placeholder="deepseek-chat" oninput="llmFieldChanged()" style="flex:1;padding:8px 10px;border:1px solid #d1d9e6;border-radius:8px;font-size:14px">
           <datalist id="model-options"></datalist>
-          <button class="btn btn-secondary" onclick="fetchModels()" style="white-space:nowrap">拉取模型</button>
+          <button class="btn btn-secondary" onclick="fetchModels()" style="white-space:nowrap;padding:8px 12px;font-size:13px">拉取模型</button>
         </div>
-        <div class="field-hint" id="s-model-hint">点击"拉取模型"自动获取，或按服务商官网填写</div>
-        <div class="row">
-          <div><button class="btn btn-secondary" onclick="testLLM()" style="width:100%">测试连接</button></div>
-          <div><button class="btn btn-primary" onclick="saveSettings()" style="width:100%">保存</button></div>
+        <div id="s-model-hint" style="font-size:12px;color:#94a3b8;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" onclick="testLLM()" style="flex:1;padding:9px;font-size:14px">测试连接</button>
+          <button class="btn btn-primary" onclick="saveSettings()" style="flex:1;padding:9px;font-size:14px">保存</button>
         </div>
-        <div id="llm-test-status"></div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:12px">测试通过才能保存；修改任何字段后需重新测试。</div>
       </div>
     </div>
   `;
   // 强制模式：点遮罩不关闭
   overlay.addEventListener('click', e => { if (e.target === overlay && !_settingsRequired) closeSettingsModal(); });
   document.body.appendChild(overlay);
+  await loadSettingsList();
+}
 
+// setMsg：单行变色文字（蓝色系，对齐金鳞池 setMsg）
+function setSettingsMsg(html, cls) {
+  const m = document.getElementById('settings-error');
+  if (!m) return;
+  m.innerHTML = html;
+  m.style.color = cls === 'ok' ? '#185fa5' : cls === 'err' ? '#a32d2d' : '#64748b';
+}
+
+// 已存配置列表（对齐金鳞池 loadList）
+async function loadSettingsList() {
   try {
     const settings = await API.getSettings();
-    const active = (settings || []).find(s => s.is_active) || (settings || [])[0];
-    if (active) {
-      document.getElementById('s-name').value = active.label || '我的模型';
-      document.getElementById('s-url').value = active.base_url || '';
-      document.getElementById('s-key').value = active.api_key || '';
-      document.getElementById('s-model').value = active.model || '';
-      window._llmTestOK = true;
-      const st = document.getElementById('llm-test-status');
-      if (st) st.innerHTML = '<div class="alert alert-success" style="margin-top:10px">✅ 已保存配置（改任意字段后需重新测试）</div>';
-    }
-  } catch(e) {}
+    _settingsList = settings || [];
+  } catch (e) { _settingsList = []; }
+  const box = document.getElementById('settings-list');
+  if (!box) return;
+  if (!_settingsList.length) {
+    box.innerHTML = '<div style="font-size:12px;color:#94a3b8">尚未配置 LLM</div>';
+    return;
+  }
+  box.innerHTML = _settingsList.map(s => `
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed #e2e8f0;font-size:13px">
+      <span style="font-size:11px;padding:1px 8px;border-radius:999px;background:${s.is_active ? '#e6f1fb' : '#eef1f5'};color:${s.is_active ? '#185fa5' : '#64748b'}">${s.is_active ? '使用中' : '备用'}</span>
+      <span><b>${escapeHtml(s.label)}</b> · ${escapeHtml(s.base_url)} · ${escapeHtml(s.model)}</span>
+      <span style="flex:1"></span>
+      <a href="#" data-edit="${s.id}" style="font-size:12px;color:#185fa5">编辑</a>
+      <a href="#" data-del="${s.id}" style="font-size:12px;color:#a32d2d">删除</a>
+    </div>`).join('');
+  box.querySelectorAll('[data-edit]').forEach(a => a.onclick = async (e) => {
+    e.preventDefault();
+    const s = _settingsList.find(x => x.id == a.dataset.edit);
+    if (!s) return;
+    _settingsEditing = s;
+    document.getElementById('s-url').value = s.base_url || '';
+    document.getElementById('s-key').value = s.api_key || '';
+    document.getElementById('s-model').value = s.model || '';
+    window._llmTestOK = true;
+    setSettingsMsg('正在编辑「' + escapeHtml(s.label) + '」', '');
+  });
+  box.querySelectorAll('[data-del]').forEach(a => a.onclick = async (e) => {
+    e.preventDefault();
+    if (!confirm('删除该配置？')) return;
+    try {
+      await API.deleteSettings(a.dataset.del);
+      _settingsEditing = null;
+      await loadSettingsList();
+    } catch (err) { setSettingsMsg('❌ 删除失败: ' + err.message, 'err'); }
+  });
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function closeSettingsModal() {
@@ -842,54 +889,52 @@ function closeSettingsModal() {
   if (m) m.remove();
   _settingsRequired = false;
   _settingsOnSuccess = null;
+  _settingsEditing = null;
 }
 
 // 字段被修改 → 测试状态失效（必须重新测试才能保存）
 function llmFieldChanged() {
   window._llmTestOK = false;
-  const st = document.getElementById('llm-test-status');
-  if (st) st.innerHTML = '';
+  setSettingsMsg('', '');
 }
 
-// 拉取模型列表：Worker 代发 /models（Key 不落库、用即弃）
+// 拉取模型列表：Worker 代发 /models（Key 不落库、用即弃）（对齐金鳞池文案）
 async function fetchModels() {
-  const errEl = document.getElementById('settings-error');
   const hint = document.getElementById('s-model-hint');
   const base = document.getElementById('s-url').value.trim().replace(/\/+$/, '');
   const key = document.getElementById('s-key').value.trim();
   if (!base || !key) {
-    errEl.innerHTML = `<div class="alert alert-error">请先填写 Base URL 和 API Key 再拉取模型</div>`;
+    setSettingsMsg('请先填写 Base URL 和 API Key 再拉取模型', 'err');
     return;
   }
-  errEl.innerHTML = `<div class="alert alert-info">⏳ 拉取模型列表中...</div>`;
+  setSettingsMsg('⏳ 拉取模型列表中...', '');
   try {
     const d = await API.fetchModels(base, key);
     if (d && d.models && d.models.length) {
       const dl = document.getElementById('model-options');
-      dl.innerHTML = d.models.map(m => `<option value="${m}">`).join('');
+      dl.innerHTML = d.models.map(m => `<option value="${escapeHtml(m)}">`).join('');
       const input = document.getElementById('s-model');
       if (d.models.length === 1) input.value = d.models[0]; // 单个模型直接填入
-      errEl.innerHTML = `<div class="alert alert-success">✅ 获取到 ${d.models.length} 个模型，点击下拉选择（或手动输入）</div>`;
-      if (hint) hint.textContent = `已获取模型，从下拉选择即可`;
+      setSettingsMsg('✅ 获取模型成功', 'ok');
+      if (hint) hint.textContent = `获取到 ${d.models.length} 个模型，从下拉选择或手动输入`;
     } else {
-      errEl.innerHTML = `<div class="alert alert-error">❌ ${(d && d.error) || '未获取到模型'}</div>`;
+      setSettingsMsg('❌ ' + ((d && d.error) || '未获取到模型'), 'err');
     }
   } catch (e) {
-    errEl.innerHTML = `<div class="alert alert-error">❌ 拉取失败: ${e.message}</div>`;
+    setSettingsMsg('❌ 拉取失败: ' + e.message, 'err');
   }
 }
 
-// 测试 LLM 连接：浏览器直连用户填的 API，发一个 ping，验证 200
+// 测试 LLM 连接：浏览器直连用户填的 API，发一个 ping，验证 200（对齐金鳞池文案）
 async function testLLM() {
-  const errEl = document.getElementById('settings-error');
   const base = document.getElementById('s-url').value.trim().replace(/\/+$/, '');
   const key = document.getElementById('s-key').value.trim();
   const model = document.getElementById('s-model').value.trim();
   if (!base || !key || !model) {
-    errEl.innerHTML = `<div class="alert alert-error">请先填写 API 地址、Key 和模型名</div>`;
+    setSettingsMsg('请先填写 API 地址、Key 和模型名', 'err');
     return;
   }
-  errEl.innerHTML = `<div class="alert alert-info">⏳ 测试连接中...</div>`;
+  setSettingsMsg('⏳ 测试连接中...', '');
   try {
     const r = await fetch(base + '/chat/completions', {
       method: 'POST',
@@ -905,45 +950,52 @@ async function testLLM() {
       } catch (e) { replied = false; }
       if (replied) {
         window._llmTestOK = true;
-        errEl.innerHTML = `<div class="alert alert-success">✅ 连接成功，模型响应正常</div>`;
-        const st = document.getElementById('llm-test-status');
-        if (st) st.innerHTML = '<div class="alert alert-success" style="margin-top:10px">✅ 已通过测试，可以保存了</div>';
+        setSettingsMsg('✅ 连接成功，模型响应正常', 'ok');
       } else {
-        errEl.innerHTML = `<div class="alert alert-error">⚠️ 接口返回 200 但无正常模型响应，请检查 Base URL / 模型名</div>`;
+        setSettingsMsg('❌ 接口返回 200 但模型未回话，请检查模型名', 'err');
       }
     } else {
-      const t = await r.text();
-      errEl.innerHTML = `<div class="alert alert-error">❌ 连接失败（HTTP ${r.status}）: ${t.slice(0, 150)}</div>`;
+      setSettingsMsg('❌ 连接失败（HTTP ' + r.status + '），请检查地址/Key/模型', 'err');
     }
   } catch (e) {
-    errEl.innerHTML = `<div class="alert alert-error">❌ 连接失败: ${e.message}</div>`;
+    setSettingsMsg('❌ 无法连接: ' + e.message, 'err');
   }
 }
 
 async function saveSettings() {
   // 必须测试通过才能保存（防垃圾配置 + 保证配置可用）
   if (!window._llmTestOK) {
-    document.getElementById('settings-error').innerHTML =
-      `<div class="alert alert-error">请先点击"测试连接"并显示成功后，再保存</div>`;
+    setSettingsMsg('请先点击「测试连接」，测试通过后才能保存', 'err');
     return;
   }
+  const base = document.getElementById('s-url').value.trim();
+  const key = document.getElementById('s-key').value.trim();
+  const model = document.getElementById('s-model').value.trim();
+  if (!base || !model) { setSettingsMsg('请填写 Base URL 和模型名', 'err'); return; }
+  if (!key && !(_settingsEditing && _settingsEditing.id)) { setSettingsMsg('请填写 API Key', 'err'); return; }
   try {
     await API.saveSettings({
-      label: document.getElementById('s-name').value,
-      base_url: document.getElementById('s-url').value,
-      api_key: document.getElementById('s-key').value,
-      model: document.getElementById('s-model').value
+      id: _settingsEditing && _settingsEditing.id ? _settingsEditing.id : null,
+      label: (_settingsEditing && _settingsEditing.label) || '我的模型',
+      base_url: base,
+      api_key: key,
+      model
     });
-    document.getElementById('settings-error').innerHTML =
-      `<div class="alert alert-success">✅ 保存成功，正在进入分析页...</div>`;
-    const cb = _settingsOnSuccess;
-    setTimeout(() => {
-      closeSettingsModal();
-      if (cb) cb(); else showAnalysis();
-    }, 800);
+    if (_settingsRequired) {
+      // 强制模式：保存成功 → 关闭弹窗放行进入系统，并触发 onSuccess
+      setSettingsMsg('✅ 已配置完成，进入系统', 'ok');
+      const cb = _settingsOnSuccess;
+      setTimeout(() => {
+        closeSettingsModal();
+        if (cb) cb(); else showAnalysis();
+      }, 800);
+    } else {
+      setSettingsMsg('✅ 已保存并启用', 'ok');
+      _settingsEditing = null;
+      await loadSettingsList();
+    }
   } catch(e) {
-    document.getElementById('settings-error').innerHTML =
-      `<div class="alert alert-error">${e.message}</div>`;
+    setSettingsMsg('❌ 保存失败: ' + e.message, 'err');
   }
 }
 
