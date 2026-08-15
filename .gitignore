@@ -8,6 +8,7 @@ data/
 logs/
 outputs/
 work/
+cloudflare-app/relay/
 
 # ===== Cloudflare/wrangler =====
 cloudflare-app/.wrangler/

@@ -6,24 +6,31 @@
 
 /js/*
   Content-Type: application/javascript; charset=utf-8
+  Cache-Control: no-store
 
 /css/*
   Content-Type: text/css; charset=utf-8
+  Cache-Control: no-store
 
 /*.svg
   Content-Type: image/svg+xml
+  Cache-Control: no-store
 
 /*.json
   Content-Type: application/json; charset=utf-8
+  Cache-Control: no-store
 
 /*.png
   Content-Type: image/png
+  Cache-Control: no-store
 
 /*.jpg
   Content-Type: image/jpeg
+  Cache-Control: no-store
 
 /*.ico
   Content-Type: image/x-icon
+  Cache-Control: no-store
 
 /*.txt
   Content-Type: text/plain; charset=utf-8
