@@ -28,6 +28,7 @@ const API = {
     });
   },
   logout() { this.token = null; localStorage.removeItem('token'); },
+  me() { return this.request('GET', '/api/me'); },
 
   getSettings() { return this.request('GET', '/api/settings'); },
   saveSettings(s) { return this.request('PUT', '/api/settings', s); },

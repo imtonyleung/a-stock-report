@@ -141,7 +141,10 @@ export default {
       const userId = await getUserId(request, env);
       if (!userId) return unauthorized(origin);
       const user = await env.DB.prepare('SELECT id, email, created_at FROM users WHERE id = ?').bind(userId).first();
-      return json({ ...user, isAdmin: userId === 999 }, 200, origin);
+      if (!user) return unauthorized(origin);
+      // 门禁权威标志：按 user_id 查 llm_settings，有记录即视为已配置（不依赖前端拉配置列表，避免网络抖动静默放行）
+      const row = await env.DB.prepare('SELECT id FROM llm_settings WHERE user_id = ? LIMIT 1').bind(userId).first();
+      return json({ ...user, isAdmin: userId === 999, llmConfigured: !!row }, 200, origin);
     }
 
     if (path === '/api/settings' && request.method === 'GET') {

@@ -97,18 +97,25 @@ async function handleLogin() {
     localStorage.setItem('isAdmin', loginRes && loginRes.isAdmin ? '1' : '0');
     localStorage.setItem('username', (loginRes && loginRes.email) || email);
     renderNav();
-    // 登录后检查 LLM 设置：未配置则引导先设置（正确的首次使用流程）
+    // 门禁：/api/me 返回 llmConfigured 作为唯一权威标志（不用 getSettings 判断，避免网络抖动静默放行）
     try {
-      const settings = await API.getSettings();
-      const hasLLM = (settings || []).some(s => s.base_url && s.api_key && s.model);
-      if (!hasLLM) {
-        await showSettingsModal();
+      const me = await API.me();
+      if (!me || !me.llmConfigured) {
+        // 未配置 LLM：强制弹窗（不渲染主页），保存成功后才进入
+        await showSettingsModal({ required: true, onSuccess: () => showAnalysis() });
         const err = document.getElementById('settings-error');
         if (err) err.innerHTML =
           `<div class="alert alert-info">首次使用，请先配置你的 LLM 连接，配置好才能生成报告</div>`;
         return;
       }
-    } catch (e) { /* settings 拉取失败不阻塞，进分析页 */ }
+    } catch (e) {
+      // me 请求失败（网络抖动等）：宁可不放行——强制弹窗要求配置（保存成功后才进主页）
+      await showSettingsModal({ required: true, onSuccess: () => showAnalysis() });
+      const err = document.getElementById('settings-error');
+      if (err) err.innerHTML =
+        `<div class="alert alert-info">请先配置你的 LLM 连接，配置好才能生成报告</div>`;
+      return;
+    }
     showAnalysis();
   } catch (e) {
     document.getElementById('login-error').innerHTML =
@@ -772,14 +779,22 @@ function parseSummary(text) {
 
 // === 设置页 ===
 // 设置弹窗（LLM 配置模态框；表单 ID 与逻辑函数共用）
-async function showSettingsModal() {
+// 设置弹窗：普通模式可关闭；强制模式（required）隐藏 ×、点遮罩不关，保存成功后才 onSuccess
+let _settingsRequired = false;
+let _settingsOnSuccess = null;
+
+async function showSettingsModal(opts) {
+  const required = !!(opts && opts.required);
+  const onSuccess = (opts && opts.onSuccess) || null;
   if (window._analyzing) { alert('⏳ 分析进行中，请等待报告生成完成后再设置'); return; }
+  _settingsRequired = required;
+  _settingsOnSuccess = onSuccess;
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.id = 'settings-modal';
   overlay.innerHTML = `
     <div class="modal-box" style="max-width:480px">
-      <div class="modal-head"><h2>LLM 配置</h2><span class="modal-close" onclick="closeSettingsModal()">✕</span></div>
+      <div class="modal-head"><h2>LLM 配置</h2>${required ? '' : '<span class="modal-close" onclick="closeSettingsModal()">✕</span>'}</div>
       <div id="settings-error"></div>
       <div id="settings-form">
         <label>名称</label><input type="text" id="s-name" value="我的模型" oninput="llmFieldChanged()">
@@ -803,7 +818,8 @@ async function showSettingsModal() {
       </div>
     </div>
   `;
-  overlay.addEventListener('click', e => { if (e.target === overlay) closeSettingsModal(); });
+  // 强制模式：点遮罩不关闭
+  overlay.addEventListener('click', e => { if (e.target === overlay && !_settingsRequired) closeSettingsModal(); });
   document.body.appendChild(overlay);
 
   try {
@@ -824,6 +840,8 @@ async function showSettingsModal() {
 function closeSettingsModal() {
   const m = document.getElementById('settings-modal');
   if (m) m.remove();
+  _settingsRequired = false;
+  _settingsOnSuccess = null;
 }
 
 // 字段被修改 → 测试状态失效（必须重新测试才能保存）
@@ -918,7 +936,11 @@ async function saveSettings() {
     });
     document.getElementById('settings-error').innerHTML =
       `<div class="alert alert-success">✅ 保存成功，正在进入分析页...</div>`;
-    setTimeout(() => { closeSettingsModal(); showAnalysis(); }, 800);
+    const cb = _settingsOnSuccess;
+    setTimeout(() => {
+      closeSettingsModal();
+      if (cb) cb(); else showAnalysis();
+    }, 800);
   } catch(e) {
     document.getElementById('settings-error').innerHTML =
       `<div class="alert alert-error">${e.message}</div>`;
@@ -1175,19 +1197,23 @@ function init() {
   };
   renderNav();
   if (API.isLoggedIn()) {
-    // 已登录：检查 LLM 设置，未配置则引导去设置（保持"先设置后使用"）
-    API.getSettings().then(settings => {
-      const hasLLM = (settings || []).some(s => s.base_url && s.api_key && s.model);
-      if (hasLLM) {
+    // 门禁：/api/me 的 llmConfigured 是唯一权威标志；未配置 → 不渲染主页，强制弹窗（× 隐藏、点遮罩不关）
+    API.me().then(me => {
+      if (me && me.llmConfigured) {
         showAnalysis();
       } else {
-        showAnalysis();
-        showSettingsModal();
+        showSettingsModal({ required: true, onSuccess: () => showAnalysis() });
         const err = document.getElementById('settings-error');
         if (err) err.innerHTML =
           `<div class="alert alert-info">请先配置你的 LLM 连接，配置好才能生成报告</div>`;
       }
-    }).catch(() => showAnalysis());
+    }).catch(() => {
+      // me 请求失败：宁可不放行，强制弹窗要求配置
+      showSettingsModal({ required: true, onSuccess: () => showAnalysis() });
+      const err = document.getElementById('settings-error');
+      if (err) err.innerHTML =
+        `<div class="alert alert-info">请先配置你的 LLM 连接，配置好才能生成报告</div>`;
+    });
   } else {
     renderLogin();
     showPage('login');
