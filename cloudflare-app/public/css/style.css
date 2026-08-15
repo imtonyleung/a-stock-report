@@ -57,7 +57,8 @@ body.no-nav #page-content { min-height: 100vh; display: flex; flex-direction: co
 .nav-links a.active { background: #185fa5; color: #fff; }
 /* 导航内容分区：用户区 | 管理区 | 账户 | 退出 */
 .nav-sep { width: 1px; height: 20px; background: #e1e8f0; margin: 0 4px; display: inline-block; align-self: center; }
-.nav-user { color: #64748b; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+.nav-user { color: #64748b; font-size: 14px; display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; width: 240px; min-width: 240px; max-width: 240px; }
+.nav-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-admin { color: #185fa5; font-size: 12px; }
 .nav-logout { color: #dc2626 !important; }
 .nav-logout:hover { background: #fee2e2 !important; }

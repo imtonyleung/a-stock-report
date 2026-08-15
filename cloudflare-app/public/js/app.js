@@ -28,7 +28,7 @@ function renderNav() {
     nav.innerHTML = `
       ${isAdmin ? '<a data-page="analysis" onclick="showAnalysis()">主页</a>' : ''}
       ${isAdmin ? '<a data-page="admin" onclick="showAdmin()">管理</a>' : ''}
-      <span class="nav-user">${username}${isAdmin ? '<span class="nav-admin"> · 超管</span>' : ''}</span>
+      <span class="nav-user"><span class="nav-email">${username}</span>${isAdmin ? '<span class="nav-admin"> · 超管</span>' : ''}</span>
       <a class="nav-logout" onclick="tryLogout()">退出</a>
     `;
     // 右上角垂直入口：设置 / 历史报告
